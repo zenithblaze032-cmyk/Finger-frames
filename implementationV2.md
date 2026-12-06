@@ -127,17 +127,17 @@ No mirror toggle. No mobile camera switching or touch fallback.
 - [x] Effect registry (`EFFECTS` as objects with `id`, `name`, `draw(env)`) replaces the `switch`.
 - [x] Split effects into `effects.js`; `main.js` keeps tracking, gestures, and UI.
 - [x] Managed buffer helper `getBuffer(key, w, h)` with persistent buffers for Echo Trail.
-- [ ] Runtime `params` object (`scale`, `phase`, `speed`) that overrides tunable constants; settings panel edits it.
+- [x] Runtime `params` object (`scale`, `phase`, `speed`) that overrides tunable constants; settings panel edits it.
 - [ ] Use `requestVideoFrameCallback` when available; keep the `currentTime` fallback.
-- [ ] Handle video resolution changes instead of sizing the canvas once at startup.
-- [ ] Extend `index.html` / `style.css` for the carousel, settings panel, badges, and buttons.
+- [x] Handle video resolution changes instead of sizing the canvas once at startup.
+- [x] Extend `index.html` / `style.css` for the carousel, settings panel, badges, and buttons.
 
 ## Milestones
 
 ### 1. Foundations
 - [x] Effect registry + `effects.js` split (port the existing 4 effects)
 - [x] Buffer manager, params object, env interface
-- [ ] HUD skeleton (carousel container, badges, FPS slot)
+- [x] HUD skeleton (carousel container, badges, FPS slot)
 - [x] `node --check` passes on both modules
 
 ### 2. Effects A
@@ -165,13 +165,13 @@ No mirror toggle. No mobile camera switching or touch fallback.
 ### 6. UX
 - [x] Carousel HUD with click selection
 - [x] Crossfade transitions
-- [ ] Screenshot
-- [ ] Recording
-- [ ] Number/arrow keys
-- [ ] Fullscreen
+- [x] Screenshot
+- [x] Recording
+- [x] Number/arrow keys
+- [x] Fullscreen
 - [x] `?effect=` URL param
-- [ ] FPS overlay
-- [ ] Settings panel with `localStorage` persistence
+- [x] FPS overlay
+- [x] Settings panel with `localStorage` persistence
 
 ### 7. Docs & verification
 - [ ] Update `README.md`, `docs/usage.md`, `docs/effects.md`, `docs/configuration.md`, `docs/hand-tracking.md`, `docs/architecture.md`, `docs/overview.md`

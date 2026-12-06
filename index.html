@@ -12,12 +12,55 @@
     <video id="cam" playsinline muted autoplay></video>
     <canvas id="overlay"></canvas>
     <div id="hint">Loading hand tracking…</div>
+
     <div id="hud">
-      <div>G next · pinch left/right</div>
+      <div class="hud-line">pinch L/R · 0–9 effects · S shot · R rec · F full · I fps · P settings</div>
+      <div id="fps" hidden>-- fps</div>
     </div>
+
+    <div id="tools">
+      <button id="btn-shot" type="button" title="Screenshot (S)">Shot</button>
+      <button id="btn-rec" type="button" title="Record (R)">Rec</button>
+      <button id="btn-fs" type="button" title="Fullscreen (F)">Full</button>
+      <button id="btn-settings" type="button" title="Settings (P)">Settings</button>
+    </div>
+
+    <div id="rec-badge" hidden>● REC</div>
+
     <div id="carousel-bar">
       <b id="effect-name">Vaporwave</b>
       <div id="carousel"></div>
+    </div>
+
+    <div id="settings-panel" hidden>
+      <div class="settings-head">
+        <strong>Settings</strong>
+        <button id="settings-close" type="button" title="Close">×</button>
+      </div>
+      <label>
+        <span>Smoothing</span>
+        <input id="set-smoothing" type="range" min="0.005" max="0.12" step="0.005" />
+        <output id="val-smoothing"></output>
+      </label>
+      <label>
+        <span>Pinch sensitivity</span>
+        <input id="set-pinch" type="range" min="0.25" max="0.6" step="0.01" />
+        <output id="val-pinch"></output>
+      </label>
+      <label>
+        <span>Effect scale</span>
+        <input id="set-scale" type="range" min="0.5" max="2" step="0.05" />
+        <output id="val-scale"></output>
+      </label>
+      <label>
+        <span>Transition (ms)</span>
+        <input id="set-transition" type="range" min="0" max="1000" step="50" />
+        <output id="val-transition"></output>
+      </label>
+      <label class="settings-check">
+        <input id="set-fps" type="checkbox" />
+        <span>Show FPS</span>
+      </label>
     </div>
   </div>
   <script type="module" src="main.js"></script>

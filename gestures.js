@@ -84,5 +84,9 @@ export function createGestures(config = {}) {
     return events;
   }
 
-  return { update };
+  function configure(next = {}) {
+    Object.assign(cfg, next);
+  }
+
+  return { update, configure };
 }
