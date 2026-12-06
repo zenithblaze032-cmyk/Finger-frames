@@ -130,9 +130,9 @@ No mirror toggle. No mobile camera switching or touch fallback.
 
 ## Foundations
 
-- [ ] Effect registry (`EFFECTS` as objects with `id`, `name`, `draw(env)`) replaces the `switch`.
-- [ ] Split effects into `effects.js`; `main.js` keeps tracking, gestures, and UI.
-- [ ] Managed buffer helper `getBuffer(key, w, h)` with persistent buffers for Echo Trail.
+- [x] Effect registry (`EFFECTS` as objects with `id`, `name`, `draw(env)`) replaces the `switch`.
+- [x] Split effects into `effects.js`; `main.js` keeps tracking, gestures, and UI.
+- [x] Managed buffer helper `getBuffer(key, w, h)` with persistent buffers for Echo Trail.
 - [ ] Runtime `params` object (`scale`, `phase`, `speed`) that overrides tunable constants; settings panel edits it.
 - [ ] Use `requestVideoFrameCallback` when available; keep the `currentTime` fallback.
 - [ ] Handle video resolution changes instead of sizing the canvas once at startup.
@@ -141,16 +141,16 @@ No mirror toggle. No mobile camera switching or touch fallback.
 ## Milestones
 
 ### 1. Foundations
-- [ ] Effect registry + `effects.js` split (port the existing 4 effects)
-- [ ] Buffer manager, params object, env interface
+- [x] Effect registry + `effects.js` split (port the existing 4 effects)
+- [x] Buffer manager, params object, env interface
 - [ ] HUD skeleton (carousel container, badges, FPS slot)
-- [ ] `node --check` passes on both modules
+- [x] `node --check` passes on both modules
 
 ### 2. Effects A
-- [ ] Glitch / VHS
-- [ ] Halftone / Comic
-- [ ] Edge Sketch
-- [ ] Neon / Tron
+- [x] Glitch / VHS
+- [x] Halftone / Comic
+- [x] Edge Sketch
+- [x] Neon / Tron
 
 ### 3. Effects B
 - [x] Kaleidoscope
@@ -159,8 +159,8 @@ No mirror toggle. No mobile camera switching or touch fallback.
 - [x] Infrared Predator - improved on request (adaptive contrast, warm-weighted luminance, bloom, scanlines)
 
 ### 4. Effects C
-- [ ] ASCII / Matrix
-- [ ] Anime
+- [x] ASCII / Matrix
+- [x] Anime
 
 ### 5. Gestures
 - [ ] Fist freeze (hold) with FROZEN badge
@@ -177,7 +177,7 @@ No mirror toggle. No mobile camera switching or touch fallback.
 - [ ] Recording
 - [ ] Number/arrow keys
 - [ ] Fullscreen
-- [ ] `?effect=` URL param
+- [x] `?effect=` URL param
 - [ ] FPS overlay
 - [ ] Settings panel with `localStorage` persistence
 
@@ -189,7 +189,7 @@ No mirror toggle. No mobile camera switching or touch fallback.
 
 ## Acceptance criteria
 
-- All 14 effects render inside the quad and can be selected by carousel, keys, and URL param.
+- All  effects render inside the quad and can be selected by carousel, keys, and URL param.
 - Each gesture fires only its intended action; no gesture triggers another (verified with the simulation harness).
 - Effects hold ~60 fps on the low-res-buffer path; crossfade is the only double-cost frame window.
 - Freeze pauses the image and effect animation, and resumes cleanly.

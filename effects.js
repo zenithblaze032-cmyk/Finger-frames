@@ -9,6 +9,8 @@ export const EFFECTS = [
   { id: "neon", name: "Neon", draw: drawNeon },
   { id: "kaleidoscope", name: "Kaleidoscope", draw: drawKaleidoscope },
   { id: "infrared", name: "Infrared", draw: drawInfrared },
+  { id: "ascii", name: "ASCII", draw: drawAscii },
+  { id: "anime", name: "Anime", draw: drawAnime },
 ];
 
 const buffers = new Map();
@@ -17,7 +19,7 @@ export function getBuffer(key, w, h) {
   let entry = buffers.get(key);
   if (!entry) {
     const canvas = document.createElement("canvas");
-    entry = { canvas, ctx: canvas.getContext("2d") };
+    entry = { canvas, ctx: canvas.getContext("2d", { willReadFrequently: true }) };
     buffers.set(key, entry);
   }
   if (entry.canvas.width !== w || entry.canvas.height !== h) {
@@ -54,6 +56,64 @@ export function drawSheen(ctx, w, h, t) {
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
+}
+
+export function luminanceAt(lowBuffer, x, y) {
+  const cw = lowBuffer.canvas.width;
+  const ch = lowBuffer.canvas.height;
+  const px = Math.max(0, Math.min(cw - 1, x | 0));
+  const py = Math.max(0, Math.min(ch - 1, y | 0));
+  const d = lowBuffer.ctx.getImageData(px, py, 1, 1).data;
+  return (d[0] * 0.299 + d[1] * 0.587 + d[2] * 0.114) / 255;
+}
+
+let sobelScratch = null;
+
+export function sobelEdges(imageData) {
+  const { width: lw, height: lh, data } = imageData;
+  const n = lw * lh;
+  if (!sobelScratch || sobelScratch.n !== n) {
+    sobelScratch = { n, gray: new Float32Array(n), out: new Float32Array(n) };
+  }
+  const { gray, out } = sobelScratch;
+  for (let i = 0; i < n; i++) {
+    const j = i * 4;
+    gray[i] = data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114;
+  }
+  out.fill(0);
+  for (let y = 1; y < lh - 1; y++) {
+    for (let x = 1; x < lw - 1; x++) {
+      const i = y * lw + x;
+      const tl = gray[i - lw - 1], tc = gray[i - lw], tr = gray[i - lw + 1];
+      const ml = gray[i - 1], mr = gray[i + 1];
+      const bl = gray[i + lw - 1], bc = gray[i + lw], br = gray[i + lw + 1];
+      const gx = -tl - 2 * ml - bl + tr + 2 * mr + br;
+      const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+      out[i] = Math.hypot(gx, gy);
+    }
+  }
+  return out;
+}
+
+export function posterize(imageData, levels) {
+  const L = Math.max(2, levels | 0);
+  const step = 255 / (L - 1);
+  const d = imageData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = Math.round(Math.round(d[i] / step) * step);
+    d[i + 1] = Math.round(Math.round(d[i + 1] / step) * step);
+    d[i + 2] = Math.round(Math.round(d[i + 2] / step) * step);
+  }
+  return imageData;
+}
+
+export function seededRandom(seed) {
+  let s = (seed | 0) >>> 0;
+  s = (s + 0x6d2b79f5) >>> 0;
+  let t = s;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 let paperTile = null;
@@ -660,4 +720,192 @@ function drawInfrared({ ctx, w, h, video, mirrored, getBuffer }) {
   vg.addColorStop(1, "rgba(0, 0, 10, 0.6)");
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, w, h);
+}
+
+const ASCII_RAMP = " .:-=+*#%@";
+const ASCII_STREAK = "01*#%@+:<>|/\\";
+
+function drawAscii({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
+  const sc = scale || 1;
+  const cell = Math.max(4, Math.round(9 * sc));
+  const cols = Math.max(1, Math.floor(w / cell));
+  const rows = Math.max(1, Math.floor(h / cell));
+  const low = getBuffer("ascii", cols, rows);
+  low.ctx.clearRect(0, 0, cols, rows);
+  low.ctx.save();
+  drawVideo(low.ctx, video, cols, rows, mirrored);
+  low.ctx.restore();
+  const data = low.ctx.getImageData(0, 0, cols, rows).data;
+
+  ctx.save();
+  ctx.fillStyle = "#020604";
+  ctx.fillRect(0, 0, w, h);
+  ctx.font = `${cell}px monospace`;
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+
+  const green = "#39ff85";
+  const brightGreen = "#c8ffe0";
+
+  ctx.fillStyle = green;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const j = (r * cols + c) * 4;
+      const lum = (data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114) / 255;
+      const idx = Math.min(ASCII_RAMP.length - 1, Math.floor(lum * ASCII_RAMP.length));
+      const ch = ASCII_RAMP[idx];
+      if (ch === " ") continue;
+      ctx.fillText(ch, c * cell, r * cell);
+    }
+  }
+
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = brightGreen;
+  ctx.globalAlpha = 0.6;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const j = (r * cols + c) * 4;
+      const lum = (data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114) / 255;
+      if (lum <= 0.78) continue;
+      const idx = Math.min(ASCII_RAMP.length - 1, Math.floor(lum * ASCII_RAMP.length));
+      const ch = ASCII_RAMP[idx];
+      if (ch === " ") continue;
+      ctx.fillText(ch, c * cell, r * cell);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  const frame = Math.floor(t * 12);
+  ctx.fillStyle = brightGreen;
+  for (let c = 0; c < cols; c++) {
+    if (seededRandom(c * 131 + frame * 17) < 0.97) continue;
+    const speed = 4 + Math.floor(seededRandom(c * 7 + 11) * 6);
+    const len = 3 + Math.floor(seededRandom(c * 13 + 3) * 4);
+    const start =
+      Math.floor((t * speed * rows) / 12 + seededRandom(c * 29 + 5) * rows * 2) %
+        (rows + len) -
+      len;
+    for (let k = 0; k < len; k++) {
+      const r = start + k;
+      if (r < 0 || r >= rows) continue;
+      const glyph =
+        ASCII_STREAK[Math.floor(seededRandom(c * 1000 + r + frame) * ASCII_STREAK.length)];
+      ctx.globalAlpha = k === len - 1 ? 1 : 0.45;
+      ctx.fillText(glyph, c * cell, r * cell);
+    }
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.restore();
+}
+
+let animeScratch = null;
+
+const ANIME_SAT = 1.4;
+
+function drawAnime({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
+  const sc = scale || 1;
+  const lw = 320;
+  const lh = Math.max(1, Math.round((lw * h) / w));
+  const low = getBuffer("anime", lw, lh);
+  low.ctx.clearRect(0, 0, lw, lh);
+  low.ctx.save();
+  drawVideo(low.ctx, video, lw, lh, mirrored);
+  low.ctx.restore();
+
+  const src = low.ctx.getImageData(0, 0, lw, lh);
+  const data = src.data;
+  const n = lw * lh;
+  const edges = sobelEdges(src);
+
+  const bands = Math.max(3, Math.min(4, Math.round(4 * sc)));
+  const outlineStrength = Math.max(0.4, Math.min(2, 0.9 + 0.4 * (sc - 1)));
+
+  const bloom = getBuffer("animeBloom", lw, lh);
+  if (!animeScratch || animeScratch.n !== n) {
+    animeScratch = {
+      n,
+      out: low.ctx.createImageData(lw, lh),
+      bloomImg: bloom.ctx.createImageData(lw, lh),
+    };
+  }
+  const out = animeScratch.out;
+  const o = out.data;
+
+  const bloomImg = animeScratch.bloomImg;
+  const bd = bloomImg.data;
+  bd.fill(0);
+
+  for (let i = 0; i < n; i++) {
+    const j = i * 4;
+    const r = data[j], g = data[j + 1], b = data[j + 2];
+    const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+
+    const avg = (r + g + b) / 3;
+    let sr = avg + (r - avg) * ANIME_SAT;
+    let sg = avg + (g - avg) * ANIME_SAT;
+    let sb = avg + (b - avg) * ANIME_SAT;
+
+    const band = Math.round(lum * (bands - 1)) / (bands - 1);
+    const shade = lum > 0.01 ? band / lum : band;
+    sr *= shade * 1.03;
+    sg *= shade;
+    sb *= shade * 0.97;
+
+    if (edges[i] * outlineStrength > 70) {
+      sr *= 0.08;
+      sg *= 0.08;
+      sb *= 0.1;
+    }
+
+    o[j] = Math.max(0, Math.min(255, sr));
+    o[j + 1] = Math.max(0, Math.min(255, sg));
+    o[j + 2] = Math.max(0, Math.min(255, sb));
+    o[j + 3] = 255;
+
+    if (lum > 0.78) {
+      const glow = (lum - 0.78) / 0.22;
+      bd[j] = 255;
+      bd[j + 1] = 238 - glow * 30;
+      bd[j + 2] = 190 - glow * 60;
+      bd[j + 3] = glow * 200;
+    }
+  }
+
+  low.ctx.putImageData(out, 0, 0);
+  bloom.ctx.putImageData(bloomImg, 0, 0);
+
+  const savedSmoothing = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(low.canvas, 0, 0, w, h);
+  ctx.imageSmoothingEnabled = savedSmoothing;
+
+  const bw = Math.max(1, Math.round(lw / 4));
+  const bh = Math.max(1, Math.round(lh / 4));
+  const bloomSmall = getBuffer("animeBloomSmall", bw, bh);
+  bloomSmall.ctx.clearRect(0, 0, bw, bh);
+  bloomSmall.ctx.drawImage(bloom.canvas, 0, 0, bw, bh);
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.5;
+  ctx.drawImage(bloomSmall.canvas, 0, 0, w, h);
+  ctx.restore();
+
+  const frame = Math.floor(t * 10);
+  const sparkles = Math.max(4, Math.round((w * h) / 30000));
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < sparkles; i++) {
+    const sx = seededRandom(frame * 131 + i * 2) * w;
+    const sy = seededRandom(frame * 131 + i * 2 + 1) * h;
+    const tw = seededRandom(frame * 131 + i * 2 + 7);
+    if (tw < 0.55) continue;
+    const size = 1 + seededRandom(i * 53 + frame) * 2;
+    ctx.fillStyle = `rgba(255, 247, 214, ${0.5 + 0.5 * tw})`;
+    ctx.fillRect(sx - size, sy - 0.5, size * 2, 1);
+    ctx.fillRect(sx - 0.5, sy - size, 1, size * 2);
+  }
+  ctx.restore();
 }

@@ -324,6 +324,17 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "g" || e.key === "G") cycleEffect();
 });
 
+function applyEffectParam() {
+  const fx = new URLSearchParams(location.search).get("effect");
+  if (fx == null) return;
+  const want = fx.toLowerCase();
+  const idx = EFFECTS.findIndex(
+    (e) => e.id.toLowerCase() === want || e.name.toLowerCase() === want
+  );
+  if (idx >= 0) effect = idx;
+}
+
 buildCarousel();
+applyEffectParam();
 updateHud();
 init();
