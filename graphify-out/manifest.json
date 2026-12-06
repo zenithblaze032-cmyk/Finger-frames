@@ -1,14 +1,92 @@
 {
   "effects.js": {
-    "mtime": 1796553444.6550639,
-    "seen": 1796554901.46523,
-    "ast_hash": "c4e94a49ba8d9938406592e577fd0b60",
-    "semantic_hash": "c4e94a49ba8d9938406592e577fd0b60"
+    "mtime": 1796559417.0415757,
+    "seen": 1796561362.1495788,
+    "ast_hash": "1a68e26f5526cb65f7af7df5815004ad",
+    "semantic_hash": ""
   },
   "main.js": {
-    "mtime": 1796551975.981182,
-    "seen": 1796554901.465247,
-    "ast_hash": "866a206c90f40b01b1dcc1ef0c237cb0",
-    "semantic_hash": "866a206c90f40b01b1dcc1ef0c237cb0"
+    "mtime": 1796561344.9760158,
+    "seen": 1796561362.1496162,
+    "ast_hash": "b35f00d3b7afbeafae0b9240e7b7d680",
+    "semantic_hash": ""
+  },
+  "gestures.js": {
+    "mtime": 1796559935.3312504,
+    "seen": 1796561362.1496027,
+    "ast_hash": "c838d09c529d7aa494fcee7467d62b65",
+    "semantic_hash": ""
+  },
+  "package.json": {
+    "mtime": 1796555414.010234,
+    "seen": 1796561362.1496243,
+    "ast_hash": "d29aefdb008320f2f696ca75a25d0ff3",
+    "semantic_hash": ""
+  },
+  "test/gestures.test.mjs": {
+    "mtime": 1796558352.8832226,
+    "seen": 1796561362.1496308,
+    "ast_hash": "fd65fb7e1fdb95bee1b84a229dee3e93",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796560900.9365344,
+    "seen": 1796561362.1496356,
+    "ast_hash": "b2b6aad3ed5c569c75193eb0d26c33eb",
+    "semantic_hash": ""
+  },
+  "docs/README.md": {
+    "mtime": 1796561057.4219198,
+    "seen": 1796561362.1496413,
+    "ast_hash": "f0ecd069fda4dac5d226bacd27f24d9c",
+    "semantic_hash": ""
+  },
+  "docs/architecture.md": {
+    "mtime": 1796561287.5373416,
+    "seen": 1796561362.149646,
+    "ast_hash": "d2748649c75afcf157dc9b1b346e4c1c",
+    "semantic_hash": ""
+  },
+  "docs/configuration.md": {
+    "mtime": 1796561236.9552794,
+    "seen": 1796561362.1496515,
+    "ast_hash": "9292e2dd3d41670129c3b70c8ca5f277",
+    "semantic_hash": ""
+  },
+  "docs/effects.md": {
+    "mtime": 1796561236.9552794,
+    "seen": 1796561362.1496563,
+    "ast_hash": "a0217e590a5cd08bd04fc1e989b99ae9",
+    "semantic_hash": ""
+  },
+  "docs/hand-tracking.md": {
+    "mtime": 1796561300.1789107,
+    "seen": 1796561362.1496627,
+    "ast_hash": "75f9b7f372d653527dc88861bf1a5ae5",
+    "semantic_hash": ""
+  },
+  "docs/overview.md": {
+    "mtime": 1796561236.9552794,
+    "seen": 1796561362.1496696,
+    "ast_hash": "7dbd48e283c9f93142fd3b76e382a6eb",
+    "semantic_hash": ""
+  },
+  "docs/usage.md": {
+    "mtime": 1796561315.0102444,
+    "seen": 1796561362.1496756,
+    "ast_hash": "1ce7adfa5bbc494ff92916c51c24dbf4",
+    "semantic_hash": ""
+  },
+  "implementationV2.md": {
+    "mtime": 1796561335.1760204,
+    "seen": 1796561362.1496813,
+    "ast_hash": "1f7c2c269c18d9460d6b60385855d9a2",
+    "semantic_hash": ""
+  },
+  "index.html": {
+    "mtime": 1796559920.5804527,
+    "seen": 1796561362.149687,
+    "ast_hash": "642b53d3f0863d1021d3be17ea20ace9",
+    "semantic_hash": ""
   }
 }

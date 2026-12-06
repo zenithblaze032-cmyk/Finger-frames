@@ -128,7 +128,7 @@ No mirror toggle. No mobile camera switching or touch fallback.
 - [x] Split effects into `effects.js`; `main.js` keeps tracking, gestures, and UI.
 - [x] Managed buffer helper `getBuffer(key, w, h)` with persistent buffers for Echo Trail.
 - [x] Runtime `params` object (`scale`, `phase`, `speed`) that overrides tunable constants; settings panel edits it.
-- [ ] Use `requestVideoFrameCallback` when available; keep the `currentTime` fallback.
+- [x] Use `requestVideoFrameCallback` when available; keep the `currentTime` fallback.
 - [x] Handle video resolution changes instead of sizing the canvas once at startup.
 - [x] Extend `index.html` / `style.css` for the carousel, settings panel, badges, and buttons.
 
@@ -174,10 +174,10 @@ No mirror toggle. No mobile camera switching or touch fallback.
 - [x] Settings panel with `localStorage` persistence
 
 ### 7. Docs & verification
-- [ ] Update `README.md`, `docs/usage.md`, `docs/effects.md`, `docs/configuration.md`, `docs/hand-tracking.md`, `docs/architecture.md`, `docs/overview.md`
-- [ ] `node --check` on all JS
-- [ ] Manual demo-mode pass per effect (`?demo&effect=<id>`)
-- [ ] Manual gesture pass in front of the camera
+- [x] Update `README.md`, `docs/usage.md`, `docs/effects.md`, `docs/configuration.md`, `docs/hand-tracking.md`, `docs/architecture.md`, `docs/overview.md`
+- [x] `node --check` on all JS (plus `npm test`: 6/6 gesture checks)
+- [x] Manual demo-mode pass per effect (`?demo&effect=<id>`) — verified by user
+- [x] Manual gesture pass in front of the camera — verified by user
 
 ## Acceptance criteria
 

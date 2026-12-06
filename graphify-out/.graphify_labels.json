@@ -1,1 +1,17 @@
-{"0": "Main App Bootstrap", "1": "Infrared Color Helpers", "2": "Render Loop Hand Tracking", "3": "Halftone Neon Sketch", "4": "ASCII Anime Effects", "5": "Glitch Kaleidoscope Buffers", "6": "Classic Video Effects", "7": "Effect Cycling Pinch", "8": "App Init Layout", "9": "Shared Sheen Rendering"}
+{
+  "0": "main.js",
+  "1": "effects.js",
+  "2": "updatePoints",
+  "3": "docs/README.md",
+  "4": "Implementation V2",
+  "5": "Effect recipes",
+  "6": "gestures.test.mjs",
+  "7": "selectEffect",
+  "8": "From landmarks to corners",
+  "9": "draw",
+  "10": "Usage",
+  "11": "Architecture",
+  "12": "Configuration",
+  "13": "package.json",
+  "14": "applySettings"
+}

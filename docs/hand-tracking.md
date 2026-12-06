@@ -1,6 +1,6 @@
 # Hand Tracking
 
-All tracking lives in `main.js`. This document explains how the four fingertips become a stable, smoothed quadrilateral.
+Tracking lives in `main.js`; the gesture detector is isolated in `gestures.js` and verified by `test/gestures.test.mjs`. This document explains how four fingertips become a stable quadrilateral and how a pinch changes the effect.
 
 ## MediaPipe setup
 
@@ -10,20 +10,11 @@ const MODEL_URL  = "https://storage.googleapis.com/mediapipe-models/hand_landmar
 ```
 
 - Version-pinned `@mediapipe/tasks-vision@1.3.0` is imported as an ES module from jsDelivr ([main.js:1-4](../main.js#L1)).
-- The landmarker is created in `VIDEO` running mode with `numHands: 2` ([main.js:45-49](../main.js#L45)).
-- The GPU delegate is tried first; on failure the same options are retried with `CPU` ([main.js:50-55](../main.js#L50)).
-- Detection runs only when `video.currentTime` changed, i.e. once per camera frame ([main.js:100-105](../main.js#L100)).
+- The landmarker is created in `VIDEO` mode with `numHands: 2`; GPU is tried first, then CPU ([main.js:127](../main.js#L127)).
+- Detection runs once per presented camera frame via `requestVideoFrameCallback` when available ([main.js:185](../main.js#L185)); browsers without it fall back to polling `video.currentTime` in the animation loop ([main.js:217](../main.js#L217)).
+- Demo mode skips `updatePoints`, so gestures never fire ([main.js:242](../main.js#L242)).
 
-Each detected hand is an array of 21 landmarks. Only two are used:
-
-| Landmark | Index | Meaning |
-| --- | --- | --- |
-| Thumb tip | `4` | `THUMB_TIP` |
-| Index tip | `8` | `INDEX_TIP` |
-
-([main.js:16-18](../main.js#L16))
-
-Two hands × two tips = **4 points** - the corners of the region.
+Each hand has 21 landmarks; only the thumb tip (`4`) and index tip (`8`) become corners ([main.js:36-38](../main.js#L36)). Two hands × two tips = **4 points**.
 
 ## From landmarks to corners
 
@@ -41,57 +32,61 @@ flowchart TD
 
 ### 1. Extraction and mirroring
 
-The view is always mirrored (selfie view) - there is no toggle. For each hand, the thumb and index tips are converted from normalized coordinates to canvas pixels, flipping `x` ([main.js:131-135](../main.js#L131)):
+The view is always mirrored (selfie view) - there is no toggle. Tips are converted from normalized coordinates to canvas pixels, flipping `x` ([main.js:303](../main.js#L303)):
 
 ```js
 x: (mirrored ? 1 - lm.x : lm.x) * canvas.width,
 y: lm.y * canvas.height,
 ```
 
-### 2. Slot matching ([main.js:156-185](../main.js#L156))
+### 2. Slot matching ([main.js:316](../main.js#L316))
 
-There are four persistent "slots" (corner identities). Each new point set is matched to the slots by nearest previous position:
+Four persistent slots keep corner identity stable:
 
-1. For every filled slot, find its nearest unused new point.
+1. Each filled slot takes its nearest unused new point.
 2. Leftover points fill empty slots, ordered clockwise around their centroid.
 
-This keeps corner identity stable frame to frame - important when your hands cross or rotate - so the quad never swaps corners and snaps through itself.
+This prevents the quad from swapping corners and snapping through itself when hands cross.
 
-### 3. Smoothing ([main.js:131-141](../main.js#L131))
+### 3. Smoothing ([main.js:272](../main.js#L272))
 
-Each slot eases toward its matched point with frame-rate independent exponential smoothing:
+Each slot eases toward its matched point with frame-rate-independent exponential smoothing:
 
 ```js
-const alpha = 1 - Math.pow(1 - SMOOTHING_PER_MS, dt);
+const alpha = 1 - Math.pow(1 - Number(settings.smoothing), dt);
 s.x += (p.x - s.x) * alpha;
 ```
 
-- `SMOOTHING_PER_MS = 0.04` - at 30 fps this is roughly a 50% blend per frame: responsive but jitter-free.
-- `dt` is clamped to 100 ms so a stalled tab doesn't cause a jump.
-- New slots start exactly at the measured point (no ease-in from nowhere).
+`dt` is clamped to 100 ms. The rate is adjustable with the Smoothing slider in [Configuration](configuration.md).
 
-### 4. Clockwise ordering for drawing ([main.js:187-193](../main.js#L187))
+### 4. Clockwise ordering for drawing ([main.js:347](../main.js#L347))
 
-Before drawing, corners are sorted by `atan2` angle around their centroid. This guarantees a simple, non-self-intersecting polygon even if the slots momentarily disagree. Verified with 10,000 randomized quads: zero self-intersections.
+Corners are sorted by `atan2` angle around their centroid before drawing, guaranteeing a simple, non-self-intersecting polygon.
+
+### 5. Resolution changes ([main.js:198](../main.js#L198))
+
+`syncCanvasSize` listens for the video's `resize` event and reassigns canvas dimensions when the stream resolution changes, clearing stale slots so the quad does not jump.
 
 ## Losing the hands
 
-A single missed detection used to clear everything and freeze the region. Now ([main.js:146-153](../main.js#L146)):
+- The first frame without 4 points starts `lostSince`.
+- For `LOST_GRACE_MS = 400` ms the last quad keeps being drawn.
+- After the grace period, slots clear, `targetAlpha = 0`, and the hint returns.
+- When 4 points return, matching resumes against the old slots.
 
-- The first frame without 4 points starts a timer (`lostSince`).
-- For `LOST_GRACE_MS = 400` ms the last quad keeps being drawn and tracked corners are kept.
-- Only after the grace period are slots cleared, the region faded out (`targetAlpha = 0`), and the hint shown again.
-- When 4 points return, matching resumes against the old slots, so the region reappears where your hands are without a jump.
+## Directional pinch
 
-## Pinch gesture
+The pinch is the **only** gesture, and it only switches effects ([gestures.js:22](../gestures.js#L22)):
 
-Each hand also drives a double-pinch gesture that cycles the effect ([main.js:172-200](../main.js#L172)):
+- Thumb-index distance is divided by palm size (wrist → middle-finger MCP), so the ratio is independent of hand size and camera distance. Metric world landmarks are used when available.
+- Pinch starts when the ratio drops below `pinchOn` (`0.4` by default) and releases above `pinchOff` (`pinchOn + 0.15`). Hysteresis prevents retriggering from jitter.
+- The side is taken from palm `x` **at pinch onset**, in mirrored canvas coordinates. Left half → `cycleEffect(-1)` (previous); right half → `cycleEffect(1)` (next).
+- Only one cycle event is emitted per update even if both hands pinch at once ([gestures.js:74](../gestures.js#L74)).
+- State is tracked per handedness label (`Left` / `Right`) from MediaPipe.
+- A curled fist (≥3 of 4 fingers curled at `fistCurlRatio = 1.1`) is ignored entirely and clears any pinch state; it does **not** freeze anything.
 
-- The thumb-index distance is divided by the palm size (wrist → middle-finger MCP) so the ratio is independent of hand size and distance from the camera. Metric world landmarks are used when available.
-- A pinch starts below `PINCH_ON = 0.4` and only releases above `PINCH_OFF = 0.55` (hysteresis, so jitter doesn't retrigger).
-- Two pinch starts within `DOUBLE_TAP_MS = 500` ms on the same hand cycle the effect. A global cooldown prevents both hands double-pinching at once from advancing twice.
-- Pinch state is tracked per handedness label (`Left` / `Right`), so each hand keeps its own tap history.
+Pinch thresholds are changed live by the settings panel through `gestures.configure()` ([gestures.js:87](../gestures.js#L87)). Double-pinch, pinch-hold tuning, two-hand zoom, clap/reset, and fist freeze were all removed.
 
 ## Mirroring
 
-Mirroring is always on: the `<video>` is flipped with CSS, tracked points use `1 - lm.x`, and the effect renderer flips the video when drawing to the canvas. All three must stay in sync - see [Architecture: Coordinate systems](architecture.md#coordinate-systems).
+Mirroring is always on: the `<video>` is flipped with CSS, tracked points use `1 - lm.x`, and the effect renderer flips the video when drawing. All three stay in sync - see [Architecture: Coordinate systems](architecture.md#coordinate-systems).

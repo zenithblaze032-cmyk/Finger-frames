@@ -1,0 +1,14 @@
+{
+  "effects.js": {
+    "mtime": 1796553444.6550639,
+    "seen": 1796554901.46523,
+    "ast_hash": "c4e94a49ba8d9938406592e577fd0b60",
+    "semantic_hash": "c4e94a49ba8d9938406592e577fd0b60"
+  },
+  "main.js": {
+    "mtime": 1796551975.981182,
+    "seen": 1796554901.465247,
+    "ast_hash": "866a206c90f40b01b1dcc1ef0c237cb0",
+    "semantic_hash": "866a206c90f40b01b1dcc1ef0c237cb0"
+  }
+}

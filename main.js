@@ -53,6 +53,7 @@ const gestures = createGestures();
 
 let landmarker = null;
 let lastVideoTime = -1;
+let useVideoFrameCallback = false;
 let transitionMs = settings.transitionMs;
 let recorder = null;
 let recording = false;
@@ -155,6 +156,13 @@ async function init() {
     return;
   }
 
+  if (typeof video.requestVideoFrameCallback === "function") {
+    try {
+      video.requestVideoFrameCallback(onVideoFrame);
+      useVideoFrameCallback = true;
+    } catch {}
+  }
+
   video.classList.toggle("mirrored", mirrored);
   video.addEventListener("resize", syncCanvasSize);
   syncCanvasSize();
@@ -172,6 +180,21 @@ async function init() {
 
   setHint(HINT_TEXT);
   requestAnimationFrame(loop);
+}
+
+function onVideoFrame(now, metadata) {
+  try {
+    if (landmarker && video.readyState >= 2) {
+      lastVideoTime = metadata?.mediaTime ?? lastVideoTime;
+      updatePoints(landmarker.detectForVideo(video, now), now);
+    }
+  } finally {
+    try {
+      video.requestVideoFrameCallback(onVideoFrame);
+    } catch {
+      useVideoFrameCallback = false;
+    }
+  }
 }
 
 function syncCanvasSize() {
@@ -207,7 +230,7 @@ function loop(now) {
   }
 
   if (video.readyState >= 2 && landmarker) {
-    if (video.currentTime !== lastVideoTime) {
+    if (!useVideoFrameCallback && video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
       const result = landmarker.detectForVideo(video, now);
       updatePoints(result, now);
