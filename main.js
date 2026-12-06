@@ -303,16 +303,11 @@ function drawTransition(t) {
   const raw = Math.min(1, (performance.now() - transition.start) / TRANSITION_MS);
   const p = raw * raw * (3 - 2 * raw);
 
-  for (const [c, idx] of [
-    [fxA, transition.from],
-    [fxB, effect],
-  ]) {
-    if (c.width !== w || c.height !== h) {
-      c.width = w;
-      c.height = h;
-    }
-    renderEffect(idx, c.getContext("2d"), w, h, t);
+  if (!transition.snap || fxA.width !== w || fxA.height !== h) {
+    renderEffect(transition.from, prepareCanvas(fxA, w, h), w, h, t);
+    transition.snap = true;
   }
+  renderEffect(effect, prepareCanvas(fxB, w, h), w, h, t);
 
   ctx.globalAlpha = quadAlpha * (1 - p);
   ctx.drawImage(fxA, 0, 0);
@@ -322,6 +317,14 @@ function drawTransition(t) {
   drawSheen(ctx, w, h, t);
 
   if (raw >= 1) transition = null;
+}
+
+function prepareCanvas(c, w, h) {
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  }
+  return c.getContext("2d");
 }
 
 function renderEffect(idx, target, w, h, t) {

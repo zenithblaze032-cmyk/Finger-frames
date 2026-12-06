@@ -619,10 +619,19 @@ function getScanTile() {
 }
 
 let irScratch = null;
+let irRange = null;
 
 function getIrScratch(n) {
   if (!irScratch || irScratch.n !== n) {
-    irScratch = { n, lums: new Float32Array(n), hist: new Uint32Array(256) };
+    irScratch = {
+      n,
+      lums: new Float32Array(n),
+      hist: new Uint32Array(256),
+      cdf: new Float32Array(256),
+      cdfSmooth: new Float32Array(256),
+      cdfReady: false,
+      hotImg: null,
+    };
   }
   irScratch.hist.fill(0);
   return irScratch;
@@ -639,7 +648,7 @@ function drawInfrared({ ctx, w, h, video, mirrored, getBuffer }) {
   const img = low.ctx.getImageData(0, 0, lw, lh);
   const data = img.data;
   const n = lw * lh;
-  const { lums, hist } = getIrScratch(n);
+  const { lums, hist, cdf } = getIrScratch(n);
 
   for (let i = 0; i < n; i++) {
     const j = i * 4;
@@ -655,12 +664,14 @@ function drawInfrared({ ctx, w, h, video, mirrored, getBuffer }) {
   const loTarget = n * 0.04;
   const hiTarget = n * 0.985;
   let acc = 0;
+  let hiSet = false;
   for (let v = 0; v < 256; v++) {
     acc += hist[v];
+    cdf[v] = acc / n;
     if (acc <= loTarget) lo = v / 255;
-    if (acc >= hiTarget) {
+    if (!hiSet && acc >= hiTarget) {
       hi = v / 255;
-      break;
+      hiSet = true;
     }
   }
   if (hi - lo < 0.18) {
@@ -668,16 +679,36 @@ function drawInfrared({ ctx, w, h, video, mirrored, getBuffer }) {
     lo = Math.max(0, mid - 0.09);
     hi = Math.min(1, mid + 0.09);
   }
+
+  if (!irRange) {
+    irRange = { lo, hi };
+  } else {
+    irRange.lo += (lo - irRange.lo) * 0.2;
+    irRange.hi += (hi - irRange.hi) * 0.2;
+    lo = irRange.lo;
+    hi = irRange.hi;
+  }
   const span = hi - lo || 1;
 
+  const { cdfSmooth } = irScratch;
+  if (!irScratch.cdfReady) {
+    cdfSmooth.set(cdf);
+    irScratch.cdfReady = true;
+  } else {
+    for (let v = 0; v < 256; v++) cdfSmooth[v] += (cdf[v] - cdfSmooth[v]) * 0.35;
+  }
+
   const hot = getBuffer("irHot", lw, lh);
-  const hout = hot.ctx.createImageData(lw, lh);
+  if (!irScratch.hotImg) irScratch.hotImg = hot.ctx.createImageData(lw, lh);
+  const hout = irScratch.hotImg;
 
   for (let i = 0; i < n; i++) {
     const j = i * 4;
-    let lum = (lums[i] - lo) / span;
-    lum = Math.min(1, Math.max(0, lum));
-    lum = lum * lum * (3 - 2 * lum);
+    let linear = (lums[i] - lo) / span;
+    linear = Math.min(1, Math.max(0, linear));
+    const eq = cdfSmooth[Math.min(255, (lums[i] * 255) | 0)];
+    let lum = linear * 0.4 + eq * 0.6;
+    lum = Math.pow(lum, 1.15);
     const [r, g, b] = irColor(lum);
     data[j] = r;
     data[j + 1] = g;
@@ -692,8 +723,10 @@ function drawInfrared({ ctx, w, h, video, mirrored, getBuffer }) {
   low.ctx.putImageData(img, 0, 0);
   hot.ctx.putImageData(hout, 0, 0);
 
+  ctx.save();
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(low.canvas, 0, 0, w, h);
+  ctx.restore();
 
   const bw = Math.max(1, Math.round(lw / 4));
   const bh = Math.max(1, Math.round(lh / 4));
@@ -703,7 +736,7 @@ function drawInfrared({ ctx, w, h, video, mirrored, getBuffer }) {
 
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.8;
+  ctx.globalAlpha = 0.55;
   ctx.drawImage(bloom.canvas, 0, 0, w, h);
   ctx.restore();
 
@@ -806,7 +839,7 @@ const ANIME_SAT = 1.4;
 
 function drawAnime({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
   const sc = scale || 1;
-  const lw = 320;
+  const lw = 360;
   const lh = Math.max(1, Math.round((lw * h) / w));
   const low = getBuffer("anime", lw, lh);
   low.ctx.clearRect(0, 0, lw, lh);
@@ -819,8 +852,8 @@ function drawAnime({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
   const n = lw * lh;
   const edges = sobelEdges(src);
 
-  const bands = Math.max(3, Math.min(4, Math.round(4 * sc)));
-  const outlineStrength = Math.max(0.4, Math.min(2, 0.9 + 0.4 * (sc - 1)));
+  const bands = Math.max(3, Math.min(5, Math.round(3 + sc)));
+  const outlineStrength = Math.max(0.5, Math.min(1.6, 0.9 + 0.3 * (sc - 1)));
 
   const bloom = getBuffer("animeBloom", lw, lh);
   if (!animeScratch || animeScratch.n !== n) {
@@ -848,15 +881,17 @@ function drawAnime({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
     let sb = avg + (b - avg) * ANIME_SAT;
 
     const band = Math.round(lum * (bands - 1)) / (bands - 1);
-    const shade = lum > 0.01 ? band / lum : band;
-    sr *= shade * 1.03;
-    sg *= shade;
-    sb *= shade * 0.97;
+    const gain = Math.max(0.55, Math.min(1.5, band / Math.max(lum, 0.14)));
+    sr *= gain * 1.05;
+    sg *= gain;
+    sb *= gain * 0.97;
 
-    if (edges[i] * outlineStrength > 70) {
-      sr *= 0.08;
-      sg *= 0.08;
-      sb *= 0.1;
+    const edge = Math.min(1, edges[i] / 260) * outlineStrength;
+    if (edge > 0.22) {
+      const k = 1 - Math.min(0.92, (edge - 0.22) * 1.2);
+      sr = sr * k + 10 * (1 - k);
+      sg = sg * k + 12 * (1 - k);
+      sb = sb * k + 18 * (1 - k);
     }
 
     o[j] = Math.max(0, Math.min(255, sr));
@@ -869,17 +904,18 @@ function drawAnime({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
       bd[j] = 255;
       bd[j + 1] = 238 - glow * 30;
       bd[j + 2] = 190 - glow * 60;
-      bd[j + 3] = glow * 200;
+      bd[j + 3] = glow * 150;
     }
   }
 
   low.ctx.putImageData(out, 0, 0);
   bloom.ctx.putImageData(bloomImg, 0, 0);
 
-  const savedSmoothing = ctx.imageSmoothingEnabled;
-  ctx.imageSmoothingEnabled = false;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(low.canvas, 0, 0, w, h);
-  ctx.imageSmoothingEnabled = savedSmoothing;
+  ctx.restore();
 
   const bw = Math.max(1, Math.round(lw / 4));
   const bh = Math.max(1, Math.round(lh / 4));
@@ -889,7 +925,7 @@ function drawAnime({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
 
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.5;
+  ctx.globalAlpha = 0.28;
   ctx.drawImage(bloomSmall.canvas, 0, 0, w, h);
   ctx.restore();
 
