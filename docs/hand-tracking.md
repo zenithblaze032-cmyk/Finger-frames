@@ -41,7 +41,7 @@ flowchart TD
 
 ### 1. Extraction and mirroring
 
-For each hand, the thumb and index tips are converted from normalized coordinates to canvas pixels, flipping `x` when mirrored ([main.js:116-126](../main.js#L116)):
+The view is always mirrored (selfie view) - there is no toggle. For each hand, the thumb and index tips are converted from normalized coordinates to canvas pixels, flipping `x` ([main.js:131-135](../main.js#L131)):
 
 ```js
 x: (mirrored ? 1 - lm.x : lm.x) * canvas.width,
@@ -83,6 +83,15 @@ A single missed detection used to clear everything and freeze the region. Now ([
 - Only after the grace period are slots cleared, the region faded out (`targetAlpha = 0`), and the hint shown again.
 - When 4 points return, matching resumes against the old slots, so the region reappears where your hands are without a jump.
 
+## Pinch gesture
+
+Each hand also drives a double-pinch gesture that cycles the effect ([main.js:172-200](../main.js#L172)):
+
+- The thumb-index distance is divided by the palm size (wrist → middle-finger MCP) so the ratio is independent of hand size and distance from the camera. Metric world landmarks are used when available.
+- A pinch starts below `PINCH_ON = 0.4` and only releases above `PINCH_OFF = 0.55` (hysteresis, so jitter doesn't retrigger).
+- Two pinch starts within `DOUBLE_TAP_MS = 500` ms on the same hand cycle the effect. A global cooldown prevents both hands double-pinching at once from advancing twice.
+- Pinch state is tracked per handedness label (`Left` / `Right`), so each hand keeps its own tap history.
+
 ## Mirroring
 
-`M` toggles mirroring ([main.js:361-366](../main.js#L361)). The video element is flipped by CSS, tracked points are flipped in code, and slots are reset so the quad re-acquires cleanly. All three must stay in sync - see [Architecture: Coordinate systems](architecture.md#coordinate-systems).
+Mirroring is always on: the `<video>` is flipped with CSS, tracked points use `1 - lm.x`, and the effect renderer flips the video when drawing to the canvas. All three must stay in sync - see [Architecture: Coordinate systems](architecture.md#coordinate-systems).

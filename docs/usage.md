@@ -23,12 +23,12 @@ Then open <http://localhost:4321> in your browser and allow camera access when p
 1. Wait for the hint to say **"Show both hands · thumb + index of each"**.
 2. Hold both hands in front of the camera with your **thumb and index finger** extended on each hand.
 3. The rectangle between the four fingertips fills with the current effect. Move and spread your fingers - the region tracks and resizes live.
-4. Change the effect or mirror the view with the keyboard:
+4. Change the effect with the keyboard or a gesture:
 
-| Key | Action |
+| Control | Action |
 | --- | --- |
 | `G` | Cycle the effect: Vaporwave → X-Ray → Pixel → Thermal |
-| `M` | Toggle mirroring (selfie view) |
+| Pinch twice (thumb + index, either hand) | Cycle the effect |
 
 5. Lower your hands and the region fades out.
 

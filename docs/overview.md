@@ -6,8 +6,7 @@ Finger Frame is a browser app that uses your webcam and real-time hand tracking 
 
 - Real-time hand tracking in the browser (MediaPipe HandLandmarker, up to 2 hands)
 - Quad region defined by 4 fingertips, drawn with a neon border and fingertip dots
-- Four blended video effects cycled with `G`: **Vaporwave**, **X-Ray**, **Pixel**, **Thermal**
-- Mirror toggle with `M`
+- Four blended video effects cycled with `G` or a double pinch: **Vaporwave**, **X-Ray**, **Pixel**, **Thermal**
 - Smooth, jitter-free tracking with a grace period so brief detection dropouts don't freeze the region
 - Fade-in/fade-out of the region when hands appear or leave
 - `?demo` mode: a fixed quad for testing the effects without hands

@@ -14,10 +14,10 @@ Open <http://localhost:4321> (Chrome or Edge), allow camera access, and show bot
 
 ## Controls
 
-| Key | Action |
+| Control | Action |
 | --- | --- |
 | `G` | Cycle effect: Vaporwave → X-Ray → Pixel → Thermal |
-| `M` | Toggle mirroring |
+| Pinch twice (thumb + index, either hand) | Cycle effect |
 
 Add `?demo` to the URL to preview effects on a fixed region without using your hands.
 

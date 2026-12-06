@@ -58,7 +58,7 @@ flowchart LR
 
 - Hand landmarks arrive normalized (`x`, `y` in 0..1) relative to the video frame.
 - They are converted to canvas pixels immediately ([main.js:122-123](../main.js#L122)).
-- Mirroring is applied at two places that must agree:
+- Mirroring (always on) is applied in three places that must agree:
   - the `<video>` is flipped with CSS `transform: scaleX(-1)` ([style.css:44-46](../style.css#L44))
   - tracked points use `1 - lm.x` ([main.js:122](../main.js#L122))
   - the effect renderer also flips the video when drawing to canvas ([main.js:348-354](../main.js#L348))

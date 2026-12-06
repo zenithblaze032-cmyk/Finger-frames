@@ -13,11 +13,16 @@ const stage = document.getElementById("stage");
 const WASM_PATH = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const WRIST = 0;
 const THUMB_TIP = 4;
 const INDEX_TIP = 8;
+const MIDDLE_MCP = 9;
 const TIP_INDICES = [THUMB_TIP, INDEX_TIP];
 const SMOOTHING_PER_MS = 0.04;
 const LOST_GRACE_MS = 400;
+const PINCH_ON = 0.4;
+const PINCH_OFF = 0.55;
+const DOUBLE_TAP_MS = 500;
 const EFFECTS = ["Vaporwave", "X-Ray", "Pixel", "Thermal"];
 
 const buffer = document.createElement("canvas");
@@ -25,7 +30,7 @@ const bctx = buffer.getContext("2d");
 
 let landmarker = null;
 let lastVideoTime = -1;
-let mirrored = true;
+const mirrored = true;
 let effect = 0;
 let quadAlpha = 0;
 let targetAlpha = 0;
@@ -33,6 +38,8 @@ let demo = false;
 let lostSince = 0;
 let lastStamp = 0;
 const slots = [null, null, null, null];
+const pinchStates = new Map();
+let lastEffectToggle = -Infinity;
 let lastQuad = null;
 
 function setHint(text) {
@@ -85,7 +92,7 @@ async function init() {
     targetAlpha = 1;
   }
 
-  setHint("Show both hands · thumb + index of each");
+  setHint("Show both hands · thumb + index of each · pinch twice to switch effect");
   requestAnimationFrame(loop);
 }
 
@@ -114,7 +121,10 @@ function updatePoints(result, now) {
   lastStamp = now;
 
   const raw = [];
-  for (const hand of result.landmarks || []) {
+  const hands = result.landmarks || [];
+  for (let h = 0; h < hands.length; h++) {
+    const hand = hands[h];
+    detectPinch(result.worldLandmarks?.[h] || hand, handKey(result, h), now);
     for (const idx of TIP_INDICES) {
       const lm = hand[idx];
       if (!lm) continue;
@@ -149,7 +159,43 @@ function updatePoints(result, now) {
     slots.fill(null);
     lastQuad = null;
     lostSince = 0;
-    setHint("Show both hands · thumb + index of each");
+    setHint("Show both hands · thumb + index of each · pinch twice to switch effect");
+  }
+}
+
+function handKey(result, i) {
+  const handedness = result.handednesses || result.handedness;
+  const label = handedness?.[i]?.[0]?.categoryName;
+  return label || `hand-${i}`;
+}
+
+function detectPinch(hand, key, now) {
+  const thumb = hand[THUMB_TIP];
+  const index = hand[INDEX_TIP];
+  const wrist = hand[WRIST];
+  const mcp = hand[MIDDLE_MCP];
+  if (!thumb || !index || !wrist || !mcp) return;
+
+  const palm = Math.hypot(wrist.x - mcp.x, wrist.y - mcp.y) || 1e-6;
+  const ratio = Math.hypot(thumb.x - index.x, thumb.y - index.y) / palm;
+
+  let state = pinchStates.get(key);
+  if (!state) {
+    state = { pinched: false, lastTap: -Infinity };
+    pinchStates.set(key, state);
+  }
+
+  if (!state.pinched && ratio < PINCH_ON) {
+    state.pinched = true;
+    if (now - state.lastTap < DOUBLE_TAP_MS && now - lastEffectToggle > DOUBLE_TAP_MS) {
+      state.lastTap = 0;
+      lastEffectToggle = now;
+      cycleEffect();
+    } else {
+      state.lastTap = now;
+    }
+  } else if (state.pinched && ratio > PINCH_OFF) {
+    state.pinched = false;
   }
 }
 
@@ -358,16 +404,8 @@ function cycleEffect() {
   effectName.textContent = EFFECTS[effect];
 }
 
-function toggleMirror() {
-  mirrored = !mirrored;
-  video.classList.toggle("mirrored", mirrored);
-  slots.fill(null);
-  lastQuad = null;
-}
-
 window.addEventListener("keydown", (e) => {
   if (e.key === "g" || e.key === "G") cycleEffect();
-  if (e.key === "m" || e.key === "M") toggleMirror();
 });
 
 init();
