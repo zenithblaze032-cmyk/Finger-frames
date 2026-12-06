@@ -2,7 +2,7 @@ import {
   HandLandmarker,
   FilesetResolver,
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs";
-import { EFFECTS, getBuffer, drawSheen } from "./effects.js";
+import { EFFECTS, getBuffer, drawSheen, resetBuffers } from "./effects.js";
 
 const video = document.getElementById("cam");
 const canvas = document.getElementById("overlay");
@@ -300,6 +300,7 @@ function drawEffect(t) {
 
 function cycleEffect() {
   effect = (effect + 1) % EFFECTS.length;
+  resetBuffers();
   updateHud();
 }
 

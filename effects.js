@@ -7,6 +7,8 @@ export const EFFECTS = [
   { id: "halftone", name: "Halftone", draw: drawHalftone },
   { id: "sketch", name: "Sketch", draw: drawSketch },
   { id: "neon", name: "Neon", draw: drawNeon },
+  { id: "kaleidoscope", name: "Kaleidoscope", draw: drawKaleidoscope },
+  { id: "infrared", name: "Infrared", draw: drawInfrared },
 ];
 
 const buffers = new Map();
@@ -23,6 +25,12 @@ export function getBuffer(key, w, h) {
     entry.canvas.height = h;
   }
   return entry;
+}
+
+export function resetBuffers() {
+  for (const { canvas: c, ctx: cctx } of buffers.values()) {
+    cctx.clearRect(0, 0, c.width, c.height);
+  }
 }
 
 export function drawVideo(ctx, video, w, h, mirrored) {
@@ -473,4 +481,183 @@ function drawNeon({ ctx, w, h, t, video, mirrored, getBuffer }) {
   sg.addColorStop(1, "rgba(255, 0, 212, 0)");
   ctx.fillStyle = sg;
   ctx.fillRect(0, scanY - 30, w, 60);
+}
+
+function drawKaleidoscope({ ctx, w, h, t, video, mirrored, scale, phase, getBuffer }) {
+  const src = getBuffer("kaleidoSrc", w, h);
+  src.ctx.clearRect(0, 0, w, h);
+  src.ctx.save();
+  src.ctx.filter = "saturate(1.35) contrast(1.05)";
+  drawVideo(src.ctx, video, w, h, mirrored);
+  src.ctx.restore();
+
+  const segments = Math.max(3, Math.min(12, Math.round(4 * scale)));
+  const wedge = (Math.PI * 2) / segments;
+  const cx = w / 2;
+  const cy = h / 2;
+  const radius = Math.hypot(w, h);
+  const rot = t * 0.2 + phase;
+
+  ctx.fillStyle = "#05030a";
+  ctx.fillRect(0, 0, w, h);
+
+  for (let i = 0; i < segments; i++) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot + i * wedge);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, radius, -wedge / 2 - 0.01, wedge / 2 + 0.01);
+    ctx.closePath();
+    ctx.clip();
+    if (i % 2 === 1) ctx.scale(1, -1);
+    ctx.drawImage(src.canvas, -cx, -cy);
+    ctx.restore();
+  }
+}
+
+const IR_STOPS = [
+  [0, [4, 2, 24]],
+  [0.16, [20, 26, 130]],
+  [0.32, [0, 120, 255]],
+  [0.46, [0, 235, 130]],
+  [0.58, [170, 245, 40]],
+  [0.68, [255, 235, 0]],
+  [0.8, [255, 110, 0]],
+  [0.9, [255, 30, 30]],
+  [1, [255, 255, 255]],
+];
+
+function irColor(lum) {
+  for (let i = 1; i < IR_STOPS.length; i++) {
+    const [p0, c0] = IR_STOPS[i - 1];
+    const [p1, c1] = IR_STOPS[i];
+    if (lum <= p1 || i === IR_STOPS.length - 1) {
+      const f = Math.min(1, Math.max(0, (lum - p0) / (p1 - p0)));
+      return [
+        c0[0] + (c1[0] - c0[0]) * f,
+        c0[1] + (c1[1] - c0[1]) * f,
+        c0[2] + (c1[2] - c0[2]) * f,
+      ];
+    }
+  }
+  return [255, 255, 255];
+}
+
+let scanTile = null;
+
+function getScanTile() {
+  if (!scanTile) {
+    scanTile = document.createElement("canvas");
+    scanTile.width = 1;
+    scanTile.height = 3;
+    const sctx = scanTile.getContext("2d");
+    sctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+    sctx.fillRect(0, 0, 1, 1);
+  }
+  return scanTile;
+}
+
+let irScratch = null;
+
+function getIrScratch(n) {
+  if (!irScratch || irScratch.n !== n) {
+    irScratch = { n, lums: new Float32Array(n), hist: new Uint32Array(256) };
+  }
+  irScratch.hist.fill(0);
+  return irScratch;
+}
+
+function drawInfrared({ ctx, w, h, video, mirrored, getBuffer }) {
+  const lw = 480;
+  const lh = Math.max(1, Math.round((lw * h) / w));
+  const low = getBuffer("irLow", lw, lh);
+  low.ctx.save();
+  drawVideo(low.ctx, video, lw, lh, mirrored);
+  low.ctx.restore();
+
+  const img = low.ctx.getImageData(0, 0, lw, lh);
+  const data = img.data;
+  const n = lw * lh;
+  const { lums, hist } = getIrScratch(n);
+
+  for (let i = 0; i < n; i++) {
+    const j = i * 4;
+    const luma = (data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114) / 255;
+    const warm = (data[j] * 0.5 + data[j + 1] * 0.32 + data[j + 2] * 0.18) / 255;
+    const lum = Math.max(luma, warm);
+    lums[i] = lum;
+    hist[Math.min(255, (lum * 255) | 0)]++;
+  }
+
+  let lo = 0;
+  let hi = 1;
+  const loTarget = n * 0.04;
+  const hiTarget = n * 0.985;
+  let acc = 0;
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc <= loTarget) lo = v / 255;
+    if (acc >= hiTarget) {
+      hi = v / 255;
+      break;
+    }
+  }
+  if (hi - lo < 0.18) {
+    const mid = (hi + lo) / 2;
+    lo = Math.max(0, mid - 0.09);
+    hi = Math.min(1, mid + 0.09);
+  }
+  const span = hi - lo || 1;
+
+  const hot = getBuffer("irHot", lw, lh);
+  const hout = hot.ctx.createImageData(lw, lh);
+
+  for (let i = 0; i < n; i++) {
+    const j = i * 4;
+    let lum = (lums[i] - lo) / span;
+    lum = Math.min(1, Math.max(0, lum));
+    lum = lum * lum * (3 - 2 * lum);
+    const [r, g, b] = irColor(lum);
+    data[j] = r;
+    data[j + 1] = g;
+    data[j + 2] = b;
+
+    const glow = lum > 0.62 ? (lum - 0.62) / 0.38 : 0;
+    hout.data[j] = 255;
+    hout.data[j + 1] = 240 - glow * 60;
+    hout.data[j + 2] = 255 - glow * 160;
+    hout.data[j + 3] = glow * glow * 255;
+  }
+  low.ctx.putImageData(img, 0, 0);
+  hot.ctx.putImageData(hout, 0, 0);
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(low.canvas, 0, 0, w, h);
+
+  const bw = Math.max(1, Math.round(lw / 4));
+  const bh = Math.max(1, Math.round(lh / 4));
+  const bloom = getBuffer("irBloom", bw, bh);
+  bloom.ctx.clearRect(0, 0, bw, bh);
+  bloom.ctx.drawImage(hot.canvas, 0, 0, bw, bh);
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.8;
+  ctx.drawImage(bloom.canvas, 0, 0, w, h);
+  ctx.restore();
+
+  ctx.save();
+  ctx.fillStyle = ctx.createPattern(getScanTile(), "repeat");
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+
+  const vg = ctx.createRadialGradient(
+    w / 2, h / 2, Math.min(w, h) * 0.32,
+    w / 2, h / 2, Math.hypot(w, h) * 0.6
+  );
+  vg.addColorStop(0, "rgba(0, 0, 10, 0)");
+  vg.addColorStop(1, "rgba(0, 0, 10, 0.6)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, w, h);
 }
