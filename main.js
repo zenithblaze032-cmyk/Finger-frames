@@ -2,12 +2,14 @@ import {
   HandLandmarker,
   FilesetResolver,
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs";
+import { EFFECTS, getBuffer, drawSheen } from "./effects.js";
 
 const video = document.getElementById("cam");
 const canvas = document.getElementById("overlay");
 const ctx = canvas.getContext("2d");
 const hint = document.getElementById("hint");
 const effectName = document.getElementById("effect-name");
+const carousel = document.getElementById("carousel");
 const stage = document.getElementById("stage");
 
 const WASM_PATH = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
@@ -23,10 +25,8 @@ const LOST_GRACE_MS = 400;
 const PINCH_ON = 0.4;
 const PINCH_OFF = 0.55;
 const DOUBLE_TAP_MS = 500;
-const EFFECTS = ["Vaporwave", "X-Ray", "Pixel", "Thermal"];
 
-const buffer = document.createElement("canvas");
-const bctx = buffer.getContext("2d");
+const params = { scale: 1, phase: 0, speed: 1 };
 
 let landmarker = null;
 let lastVideoTime = -1;
@@ -284,128 +284,45 @@ function draw(t) {
 function drawEffect(t) {
   const w = canvas.width;
   const h = canvas.height;
-
-  switch (effect) {
-    case 0: {
-      ctx.save();
-      ctx.filter = "saturate(1.7) contrast(1.08) hue-rotate(95deg)";
-      drawVideo(w, h);
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalCompositeOperation = "overlay";
-      const shift = (t * 40) % 360;
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      for (let i = 0; i <= 3; i++) {
-        g.addColorStop(i / 3, `hsl(${(shift + i * 100) % 360} 100% 62%)`);
-      }
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-      break;
-    }
-    case 1: {
-      ctx.save();
-      ctx.filter = "invert(1) contrast(1.3)";
-      drawVideo(w, h);
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalCompositeOperation = "hue";
-      const g = "createConicGradient" in ctx
-        ? ctx.createConicGradient(t * 0.5, w / 2, h / 2)
-        : ctx.createLinearGradient(0, 0, w, h);
-      for (let i = 0; i <= 6; i++) {
-        g.addColorStop(i / 6, `hsl(${(i * 60 + t * 70) % 360} 100% 50%)`);
-      }
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-      break;
-    }
-    case 2: {
-      const px = 10;
-      const sw = Math.max(1, Math.round(w / px));
-      const sh = Math.max(1, Math.round(h / px));
-      if (buffer.width !== sw || buffer.height !== sh) {
-        buffer.width = sw;
-        buffer.height = sh;
-      }
-      bctx.save();
-      if (mirrored) {
-        bctx.translate(sw, 0);
-        bctx.scale(-1, 1);
-      }
-      bctx.drawImage(video, 0, 0, sw, sh);
-      bctx.restore();
-
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(buffer, 0, 0, w, h);
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalCompositeOperation = "soft-light";
-      const shift = (t * 30) % 360;
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, `hsl(${shift} 100% 65%)`);
-      g.addColorStop(1, `hsl(${(shift + 140) % 360} 100% 55%)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-      break;
-    }
-    default: {
-      ctx.save();
-      ctx.filter = "grayscale(1) contrast(1.35) brightness(1.1)";
-      drawVideo(w, h);
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalCompositeOperation = "color";
-      const g = ctx.createRadialGradient(
-        w / 2, h / 2, 0,
-        w / 2, h / 2, Math.max(w, h) * 0.75
-      );
-      g.addColorStop(0, "hsl(55 100% 60%)");
-      g.addColorStop(0.35, "hsl(28 100% 52%)");
-      g.addColorStop(0.65, "hsl(0 100% 45%)");
-      g.addColorStop(1, "hsl(275 90% 30%)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-    }
-  }
-
-  ctx.save();
-  ctx.globalCompositeOperation = "overlay";
-  const sheen = ctx.createLinearGradient(
-    0, h / 2 + Math.sin(t * 0.5) * h * 0.5,
-    w, h / 2 + Math.cos(t * 0.4) * h * 0.5
-  );
-  sheen.addColorStop(0, "rgba(255, 255, 255, 0)");
-  sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.12)");
-  sheen.addColorStop(1, "rgba(255, 255, 255, 0)");
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, w, h);
-  ctx.restore();
-}
-
-function drawVideo(w, h) {
-  if (mirrored) {
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
-  }
-  ctx.drawImage(video, 0, 0, w, h);
+  EFFECTS[effect].draw({
+    ctx,
+    w,
+    h,
+    t,
+    scale: params.scale,
+    phase: params.phase,
+    video,
+    mirrored,
+    getBuffer,
+  });
+  drawSheen(ctx, w, h, t);
 }
 
 function cycleEffect() {
   effect = (effect + 1) % EFFECTS.length;
-  effectName.textContent = EFFECTS[effect];
+  updateHud();
+}
+
+function buildCarousel() {
+  for (const fx of EFFECTS) {
+    const dot = document.createElement("span");
+    dot.className = "carousel-dot";
+    dot.title = fx.name;
+    carousel.appendChild(dot);
+  }
+}
+
+function updateHud() {
+  effectName.textContent = EFFECTS[effect].name;
+  [...carousel.children].forEach((dot, i) => {
+    dot.classList.toggle("active", i === effect);
+  });
 }
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "g" || e.key === "G") cycleEffect();
 });
 
+buildCarousel();
+updateHud();
 init();
