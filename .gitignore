@@ -1,0 +1,25 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+*.opencode/ 
+
+# Logs & temp
+*.log
+tmp/
+temp/
+
+# Dependencies / build (none today, safe for later)
+node_modules/
+dist/
+coverage/
+
+# Env / secrets
+.env
+.env.*

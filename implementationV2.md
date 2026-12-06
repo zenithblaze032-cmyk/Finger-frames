@@ -3,6 +3,10 @@
 Feature expansion for Finger Frame: 10 new effects, gesture controls, and UX upgrades.
 Mobile support is explicitly out of scope.
 
+## Working agreement
+
+- After each milestone/step is implemented, stop and let the user verify it visually (run the app with `?demo&effect=<id>` where applicable) before starting the next step. Do not move on to the next phase without explicit sign-off.
+
 ## Locked decisions
 
 | Topic | Decision |
@@ -149,10 +153,10 @@ No mirror toggle. No mobile camera switching or touch fallback.
 - [ ] Neon / Tron
 
 ### 3. Effects B
-- [ ] Kaleidoscope
-- [ ] Echo Trail
-- [ ] Duotone Pop-Art
-- [ ] Infrared Predator
+- [x] Kaleidoscope
+- [x] Echo Trail - dropped by request (looked bad)
+- [x] Duotone Pop-Art - dropped by request (looked bad)
+- [x] Infrared Predator - improved on request (adaptive contrast, warm-weighted luminance, bloom, scanlines)
 
 ### 4. Effects C
 - [ ] ASCII / Matrix
