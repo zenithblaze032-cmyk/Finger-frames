@@ -1,6 +1,6 @@
 # Configuration
 
-Every tunable lives at the top of `main.js` ([main.js:13-21](../main.js#L13)) plus a few fixed choices elsewhere. There is no config file - edit the constants and reload.
+Tracking tunables live at the top of `main.js` ([main.js:16-24](../main.js#L16)); gesture tunables live in `GESTURE_DEFAULTS` at the top of `gestures.js` ([gestures.js:1-14](../gestures.js#L1)). There is no config file - edit the constants and reload.
 
 ## Constants
 
@@ -13,10 +13,12 @@ Every tunable lives at the top of `main.js` ([main.js:13-21](../main.js#L13)) pl
 | `TIP_INDICES` | `[4, 8]` | `main.js:18` | Landmarks used as corners |
 | `SMOOTHING_PER_MS` | `0.04` | `main.js:20` | EMA smoothing rate per millisecond (higher = snappier, lower = smoother) |
 | `LOST_GRACE_MS` | `400` | `main.js:21` | How long the quad survives after losing the hands |
-| `PINCH_ON` | `0.4` | `main.js:23` | Thumb-index distance (relative to palm) that counts as a pinch |
-| `PINCH_OFF` | `0.55` | `main.js:24` | Distance at which a pinch is considered released (hysteresis) |
-| `DOUBLE_TAP_MS` | `500` | `main.js:25` | Max time between two pinches to count as a double pinch |
-| `EFFECTS` | `["Vaporwave", "X-Ray", "Pixel", "Thermal"]` | `main.js:26` | Effect cycle order |
+| `pinchOn` / `pinchOff` | `0.4` / `0.55` | `gestures.js:2-3` | Pinch hysteresis thresholds (thumb-index distance relative to palm) |
+| `spreadEase`, `spreadMinStep` | `0.35`, `0.005` | `gestures.js:4-5` | Spread smoothing and per-frame deadzone |
+| `spreadMin` / `spreadMax` | `0.25` / `4` | `gestures.js:6-7` | Zoom limits |
+| `clapNear` / `clapFar` | `0.22` / `0.3` | `gestures.js:8-9` | Clap distance thresholds as a fraction of canvas width |
+| `clapWindowMs`, `clapCooldownMs` | `400`, `1200` | `gestures.js:10-11` | Clap timing and cooldown |
+| `clapSpeed`, `clapSampleMs` | `0.5`, `350` | `gestures.js:12-13` | Minimum approach speed (px/ms) and max sample age for a clap |
 
 ## Other fixed settings
 
@@ -37,7 +39,9 @@ Every tunable lives at the top of `main.js` ([main.js:13-21](../main.js#L13)) pl
 - **Region jitters** → lower it (e.g. `0.02`).
 - **Region disappears too eagerly** → raise `LOST_GRACE_MS`.
 - **Want a different default effect** → change `effect = 0` at [main.js:36](../main.js#L36) and the HUD label in [index.html:15](../index.html#L15).
-- **Double pinch feels too strict** → raise `DOUBLE_TAP_MS` or lower `PINCH_ON`.
+- **Pinch misses** → raise `pinchOn` or lower `pinchOff`.
+- **Zoom feels laggy** → raise `spreadEase`; **zooms from jitter** → raise `spreadMinStep`.
+- **Clap triggers too easily** → raise `clapSpeed` or lower `clapNear`; **clap misses** → lower `clapSpeed`.
 
 ## URLs and modes
 

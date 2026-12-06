@@ -3,6 +3,7 @@ import {
   FilesetResolver,
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs";
 import { EFFECTS, getBuffer, drawSheen, resetBuffers } from "./effects.js";
+import { createGestures } from "./gestures.js";
 
 const video = document.getElementById("cam");
 const canvas = document.getElementById("overlay");
@@ -15,18 +16,15 @@ const stage = document.getElementById("stage");
 const WASM_PATH = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-const WRIST = 0;
 const THUMB_TIP = 4;
 const INDEX_TIP = 8;
-const MIDDLE_MCP = 9;
 const TIP_INDICES = [THUMB_TIP, INDEX_TIP];
 const SMOOTHING_PER_MS = 0.04;
 const LOST_GRACE_MS = 400;
-const PINCH_ON = 0.4;
-const PINCH_OFF = 0.55;
-const DOUBLE_TAP_MS = 500;
 
 const params = { scale: 1, phase: 0, speed: 1 };
+
+const gestures = createGestures();
 
 let landmarker = null;
 let lastVideoTime = -1;
@@ -37,9 +35,9 @@ let targetAlpha = 0;
 let demo = false;
 let lostSince = 0;
 let lastStamp = 0;
+let animTime = 0;
+let lastTick = 0;
 const slots = [null, null, null, null];
-const pinchStates = new Map();
-let lastEffectToggle = -Infinity;
 let lastQuad = null;
 
 function setHint(text) {
@@ -92,7 +90,7 @@ async function init() {
     targetAlpha = 1;
   }
 
-  setHint("Show both hands · thumb + index of each · pinch twice to switch effect");
+  setHint(HINT_TEXT);
   requestAnimationFrame(loop);
 }
 
@@ -103,14 +101,20 @@ function layout() {
   stage.style.height = `${w / ar}px`;
 }
 
+const HINT_TEXT =
+  "Show both hands · pinch on the left for previous, right for next · spread both hands to zoom · clap to reset";
+
 function loop(now) {
+  const dt = lastTick ? Math.min(now - lastTick, 100) : 16.7;
+  lastTick = now;
+  animTime += dt / 1000;
   if (video.readyState >= 2 && landmarker) {
     if (video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
       const result = landmarker.detectForVideo(video, now);
       updatePoints(result, now);
     }
-    draw(now / 1000);
+    draw(animTime);
   }
   requestAnimationFrame(loop);
 }
@@ -122,9 +126,14 @@ function updatePoints(result, now) {
 
   const raw = [];
   const hands = result.landmarks || [];
+  const gestureHands = [];
   for (let h = 0; h < hands.length; h++) {
     const hand = hands[h];
-    detectPinch(result.worldLandmarks?.[h] || hand, handKey(result, h), now);
+    gestureHands.push({
+      key: handKey(result, h),
+      points: toCanvasPoints(hand),
+      world: result.worldLandmarks?.[h],
+    });
     for (const idx of TIP_INDICES) {
       const lm = hand[idx];
       if (!lm) continue;
@@ -134,6 +143,13 @@ function updatePoints(result, now) {
       });
     }
   }
+
+  applyGestureEvents(
+    gestures.update(gestureHands, now, {
+      width: canvas.width,
+      scale: params.scale,
+    })
+  );
 
   if (raw.length === 4) {
     lostSince = 0;
@@ -159,7 +175,7 @@ function updatePoints(result, now) {
     slots.fill(null);
     lastQuad = null;
     lostSince = 0;
-    setHint("Show both hands · thumb + index of each · pinch twice to switch effect");
+    setHint(HINT_TEXT);
   }
 }
 
@@ -169,34 +185,28 @@ function handKey(result, i) {
   return label || `hand-${i}`;
 }
 
-function detectPinch(hand, key, now) {
-  const thumb = hand[THUMB_TIP];
-  const index = hand[INDEX_TIP];
-  const wrist = hand[WRIST];
-  const mcp = hand[MIDDLE_MCP];
-  if (!thumb || !index || !wrist || !mcp) return;
+function toCanvasPoints(hand) {
+  return hand.map((lm) => ({
+    x: (mirrored ? 1 - lm.x : lm.x) * canvas.width,
+    y: lm.y * canvas.height,
+  }));
+}
 
-  const palm = Math.hypot(wrist.x - mcp.x, wrist.y - mcp.y) || 1e-6;
-  const ratio = Math.hypot(thumb.x - index.x, thumb.y - index.y) / palm;
-
-  let state = pinchStates.get(key);
-  if (!state) {
-    state = { pinched: false, lastTap: -Infinity };
-    pinchStates.set(key, state);
+function applyGestureEvents(events) {
+  for (const e of events) {
+    if (e.type === "cycle") cycleEffect(e.dir ?? 1);
+    else if (e.type === "spread") params.scale = e.scale;
+    else if (e.type === "reset") resetAll();
   }
+}
 
-  if (!state.pinched && ratio < PINCH_ON) {
-    state.pinched = true;
-    if (now - state.lastTap < DOUBLE_TAP_MS && now - lastEffectToggle > DOUBLE_TAP_MS) {
-      state.lastTap = 0;
-      lastEffectToggle = now;
-      cycleEffect();
-    } else {
-      state.lastTap = now;
-    }
-  } else if (state.pinched && ratio > PINCH_OFF) {
-    state.pinched = false;
-  }
+function resetAll() {
+  effect = 0;
+  params.scale = 1;
+  params.phase = 0;
+  gestures.reset();
+  resetBuffers();
+  updateHud();
 }
 
 function matchSlots(points) {
@@ -298,8 +308,8 @@ function drawEffect(t) {
   drawSheen(ctx, w, h, t);
 }
 
-function cycleEffect() {
-  effect = (effect + 1) % EFFECTS.length;
+function cycleEffect(dir = 1) {
+  effect = (effect + dir + EFFECTS.length) % EFFECTS.length;
   resetBuffers();
   updateHud();
 }
