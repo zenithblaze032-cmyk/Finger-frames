@@ -48,6 +48,27 @@ export function drawSheen(ctx, w, h, t) {
   ctx.restore();
 }
 
+let paperTile = null;
+
+function getPaperTile() {
+  if (!paperTile) {
+    paperTile = document.createElement("canvas");
+    paperTile.width = paperTile.height = 160;
+    const pctx = paperTile.getContext("2d");
+    pctx.fillStyle = "#f5f0e3";
+    pctx.fillRect(0, 0, 160, 160);
+    const img = pctx.getImageData(0, 0, 160, 160);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = (Math.random() - 0.5) * 24;
+      img.data[i] += v;
+      img.data[i + 1] += v;
+      img.data[i + 2] += v;
+    }
+    pctx.putImageData(img, 0, 0);
+  }
+  return paperTile;
+}
+
 function drawVaporwave({ ctx, w, h, t, video, mirrored }) {
   ctx.save();
   ctx.filter = "saturate(1.7) contrast(1.08) hue-rotate(95deg)";
@@ -218,7 +239,7 @@ function drawGlitch({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
 }
 
 function drawHalftone({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
-  const lw = 320;
+  const lw = 300;
   const lh = Math.max(1, Math.round((lw * h) / w));
   const low = getBuffer("halftone", lw, lh);
   low.ctx.clearRect(0, 0, lw, lh);
@@ -227,23 +248,57 @@ function drawHalftone({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
   low.ctx.restore();
   const data = low.ctx.getImageData(0, 0, lw, lh).data;
 
-  ctx.fillStyle = `hsl(${(t * 8) % 360} 45% 94%)`;
+  const n = lw * lh;
+  const cyan = new Float32Array(n);
+  const magenta = new Float32Array(n);
+  const yellow = new Float32Array(n);
+  const black = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const j = i * 4;
+    const r = data[j] / 255;
+    const g = data[j + 1] / 255;
+    const b = data[j + 2] / 255;
+    const k = 1 - Math.max(r, g, b);
+    black[i] = k;
+    if (k < 0.999) {
+      cyan[i] = (1 - r - k) / (1 - k);
+      magenta[i] = (1 - g - k) / (1 - k);
+      yellow[i] = (1 - b - k) / (1 - k);
+    }
+  }
+
+  ctx.fillStyle = ctx.createPattern(getPaperTile(), "repeat");
   ctx.fillRect(0, 0, w, h);
 
   low.ctx.clearRect(0, 0, lw, lh);
-  const step = Math.max(3, Math.round(4 / scale));
-  low.ctx.fillStyle = `hsl(${(200 + t * 20) % 360} 70% 18%)`;
-  for (let y = 0; y < lh; y += step) {
-    for (let x = 0; x < lw; x += step) {
-      const i = (y * lw + x) * 4;
-      const lum =
-        (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
-      const r = Math.pow(1 - lum, 0.65) * step * 0.8;
-      if (r < 0.3) continue;
-      low.ctx.beginPath();
-      low.ctx.arc(x + step / 2, y + step / 2, r, 0, Math.PI * 2);
-      low.ctx.fill();
+  const step = Math.max(2, Math.min(12, 4 * scale));
+  const cx = lw / 2;
+  const cy = lh / 2;
+  const range = Math.hypot(lw, lh) / 2 + step;
+  const screens = [
+    { ink: "rgba(0, 170, 235, 0.85)", angle: 15, vals: cyan },
+    { ink: "rgba(232, 0, 138, 0.85)", angle: 75, vals: magenta },
+    { ink: "rgba(255, 238, 0, 0.85)", angle: 0, vals: yellow },
+    { ink: "rgba(32, 28, 30, 0.9)", angle: 45, vals: black },
+  ];
+  for (const { ink, angle, vals } of screens) {
+    const rad = (angle * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    low.ctx.fillStyle = ink;
+    low.ctx.beginPath();
+    for (let v = -range; v <= range; v += step) {
+      for (let u = -range; u <= range; u += step) {
+        const x = cx + u * cos - v * sin;
+        const y = cy + u * sin + v * cos;
+        if (x < 0 || y < 0 || x >= lw || y >= lh) continue;
+        const val = vals[(y | 0) * lw + (x | 0)];
+        const r = val * step * 0.72;
+        if (r < 0.35) continue;
+        low.ctx.rect(x - r, y - r, r * 2, r * 2);
+      }
     }
+    low.ctx.fill();
   }
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(low.canvas, 0, 0, w, h);
@@ -251,8 +306,8 @@ function drawHalftone({ ctx, w, h, t, video, mirrored, scale, getBuffer }) {
   ctx.save();
   ctx.globalCompositeOperation = "multiply";
   const g = ctx.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, `hsl(${(t * 30) % 360} 90% 85%)`);
-  g.addColorStop(1, `hsl(${(t * 30 + 120) % 360} 90% 85%)`);
+  g.addColorStop(0, `hsl(${(t * 12) % 360} 70% 96%)`);
+  g.addColorStop(1, `hsl(${(t * 12 + 60) % 360} 70% 92%)`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
@@ -267,38 +322,68 @@ function drawSketch({ ctx, w, h, t, video, mirrored, getBuffer }) {
   drawVideo(low.ctx, video, lw, lh, mirrored);
   low.ctx.restore();
   const data = low.ctx.getImageData(0, 0, lw, lh).data;
-  const alpha = sobelAlpha(lw, lh, data, 1.8);
+  const alpha = sobelAlpha(lw, lh, data, 1.7);
 
-  ctx.fillStyle = "#f7f4ec";
-  ctx.fillRect(0, 0, w, h);
-
-  const out = low.ctx.createImageData(lw, lh);
+  const dark = getBuffer("sketchDark", lw, lh);
+  const dout = dark.ctx.createImageData(lw, lh);
   for (let i = 0; i < lw * lh; i++) {
     const j = i * 4;
-    out.data[j] = 42;
-    out.data[j + 1] = 52;
-    out.data[j + 2] = 74;
-    out.data[j + 3] = alpha[i];
+    const lum =
+      (data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114) / 255;
+    const d = Math.max(0, 1 - lum * 1.9);
+    dout.data[j] = 0;
+    dout.data[j + 1] = 0;
+    dout.data[j + 2] = 0;
+    dout.data[j + 3] = d * 170;
   }
+  dark.ctx.putImageData(dout, 0, 0);
+
   low.ctx.clearRect(0, 0, lw, lh);
-  low.ctx.putImageData(out, 0, 0);
+  low.ctx.strokeStyle = "rgba(58, 64, 86, 0.6)";
+  low.ctx.lineWidth = 1;
+  const gap = 3;
+  low.ctx.beginPath();
+  for (let d = -lh; d < lw + lh; d += gap) {
+    low.ctx.moveTo(d, 0);
+    low.ctx.lineTo(d + lh, lh);
+    low.ctx.moveTo(d, lh);
+    low.ctx.lineTo(d + lh, 0);
+  }
+  low.ctx.stroke();
+  low.ctx.globalCompositeOperation = "destination-in";
+  low.ctx.drawImage(dark.canvas, 0, 0);
+  low.ctx.globalCompositeOperation = "source-over";
+
+  const edge = getBuffer("sketchEdge", lw, lh);
+  const eout = edge.ctx.createImageData(lw, lh);
+  for (let i = 0; i < lw * lh; i++) {
+    const j = i * 4;
+    eout.data[j] = 38;
+    eout.data[j + 1] = 44;
+    eout.data[j + 2] = 62;
+    eout.data[j + 3] = alpha[i];
+  }
+  edge.ctx.putImageData(eout, 0, 0);
+  low.ctx.drawImage(edge.canvas, 0, 0);
+  low.ctx.globalAlpha = 0.4;
+  low.ctx.drawImage(edge.canvas, 1, 1);
+  low.ctx.globalAlpha = 1;
+
+  ctx.fillStyle = ctx.createPattern(getPaperTile(), "repeat");
+  ctx.fillRect(0, 0, w, h);
 
   const jitter = Math.sin(t * 1.7) * 1.5;
   ctx.drawImage(low.canvas, jitter, 0, w, h);
-  ctx.globalAlpha = 0.35;
-  ctx.drawImage(low.canvas, -jitter, 1, w, h);
-  ctx.globalAlpha = 1;
 }
 
 function drawNeon({ ctx, w, h, t, video, mirrored, getBuffer }) {
   ctx.save();
-  ctx.filter = "brightness(0.35) contrast(1.15) saturate(0.6)";
   drawVideo(ctx, video, w, h, mirrored);
   ctx.restore();
-  ctx.fillStyle = "rgba(2, 8, 20, 0.45)";
+  ctx.fillStyle = "rgba(3, 8, 20, 0.62)";
   ctx.fillRect(0, 0, w, h);
 
-  const lw = 320;
+  const lw = 360;
   const lh = Math.max(1, Math.round((lw * h) / w));
   const low = getBuffer("neon", lw, lh);
   low.ctx.clearRect(0, 0, lw, lh);
@@ -306,7 +391,7 @@ function drawNeon({ ctx, w, h, t, video, mirrored, getBuffer }) {
   drawVideo(low.ctx, video, lw, lh, mirrored);
   low.ctx.restore();
   const data = low.ctx.getImageData(0, 0, lw, lh).data;
-  const alpha = sobelAlpha(lw, lh, data, 1.6);
+  const alpha = sobelAlpha(lw, lh, data, 1.8);
 
   const out = low.ctx.createImageData(lw, lh);
   for (let i = 0; i < lw * lh; i++) {
@@ -325,41 +410,67 @@ function drawNeon({ ctx, w, h, t, video, mirrored, getBuffer }) {
   tint.ctx.drawImage(low.canvas, 0, 0);
   tint.ctx.globalCompositeOperation = "source-in";
   const tg = tint.ctx.createLinearGradient(0, 0, lw, lh);
-  tg.addColorStop(0, "#00f0ff");
-  tg.addColorStop(1, "#ff00e0");
+  tg.addColorStop(0, "#00eaff");
+  tg.addColorStop(0.5, "#7a5cff");
+  tg.addColorStop(1, "#ff00d4");
   tint.ctx.fillStyle = tg;
   tint.ctx.fillRect(0, 0, lw, lh);
   tint.ctx.globalCompositeOperation = "source-over";
 
+  const small = getBuffer("neonBloomSmall", 90, Math.max(1, Math.round((90 * h) / w)));
+  small.ctx.clearRect(0, 0, small.canvas.width, small.canvas.height);
+  small.ctx.drawImage(tint.canvas, 0, 0, small.canvas.width, small.canvas.height);
+  const mid = getBuffer("neonBloomMid", 240, Math.max(1, Math.round((240 * h) / w)));
+  mid.ctx.clearRect(0, 0, mid.canvas.width, mid.canvas.height);
+  mid.ctx.drawImage(tint.canvas, 0, 0, mid.canvas.width, mid.canvas.height);
+
+  const flicker =
+    0.82 + 0.18 * (0.5 + 0.5 * Math.sin(t * 8.3) * Math.sin(t * 3.1 + 1.7));
+
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.shadowColor = "rgba(0, 240, 255, 0.8)";
-  ctx.shadowBlur = 18;
+  ctx.globalAlpha = 0.5 * flicker;
+  ctx.drawImage(small.canvas, 0, 0, w, h);
+  ctx.globalAlpha = 0.65 * flicker;
+  ctx.drawImage(mid.canvas, 0, 0, w, h);
+  ctx.globalAlpha = 0.95 * flicker;
   ctx.drawImage(tint.canvas, 0, 0, w, h);
   ctx.restore();
 
+  const scanY = ((t * 120) % (h + 60)) - 30;
+
   ctx.save();
-  ctx.strokeStyle = "rgba(0, 240, 255, 0.14)";
   ctx.lineWidth = 1;
-  const gap = 48;
-  const off = (t * 30) % gap;
+  const gap = 56;
+  const off = (t * 26) % gap;
+  ctx.strokeStyle = "rgba(0, 234, 255, 0.1)";
   ctx.beginPath();
   for (let y = -gap + off; y < h; y += gap) {
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
   }
-  for (let x = -gap + off; x < w; x += gap) {
+  for (let x = -gap + ((t * 18) % gap); x < w; x += gap) {
     ctx.moveTo(x, 0);
     ctx.lineTo(x, h);
   }
   ctx.stroke();
+
+  ctx.strokeStyle = "rgba(0, 234, 255, 0.35)";
+  ctx.beginPath();
+  for (let y = -gap + off; y < h; y += gap) {
+    if (Math.abs(y - scanY) > h * 0.18) continue;
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+  }
+  ctx.stroke();
   ctx.restore();
 
-  const scanY = ((t * 120) % (h + 60)) - 30;
-  const sg = ctx.createLinearGradient(0, scanY - 24, 0, scanY + 24);
-  sg.addColorStop(0, "rgba(0, 240, 255, 0)");
-  sg.addColorStop(0.5, "rgba(0, 240, 255, 0.22)");
-  sg.addColorStop(1, "rgba(0, 240, 255, 0)");
+  const sg = ctx.createLinearGradient(0, scanY - 30, 0, scanY + 30);
+  sg.addColorStop(0, "rgba(0, 234, 255, 0)");
+  sg.addColorStop(0.45, "rgba(0, 234, 255, 0.18)");
+  sg.addColorStop(0.5, "rgba(255, 255, 255, 0.35)");
+  sg.addColorStop(0.55, "rgba(255, 0, 212, 0.18)");
+  sg.addColorStop(1, "rgba(255, 0, 212, 0)");
   ctx.fillStyle = sg;
-  ctx.fillRect(0, scanY - 24, w, 48);
+  ctx.fillRect(0, scanY - 30, w, 60);
 }
