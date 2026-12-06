@@ -30,8 +30,6 @@ Then open <http://localhost:4321> in your browser and allow camera access when p
 | `G` | Next effect |
 | Pinch with the hand on the left of the view | Previous effect |
 | Pinch with the hand on the right of the view | Next effect |
-| Spread both open hands apart / bring them together | Zoom the pattern in / out |
-| Clap both hands | Reset effect, zoom and phase |
 
 5. Lower your hands and the region fades out.
 

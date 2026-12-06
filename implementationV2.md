@@ -13,8 +13,8 @@ Mobile support is explicitly out of scope.
 | --- | --- |
 | Directional pinch | Pinch on the left side of the (mirrored) view goes to the previous effect; on the right side it goes to the next. **Double-pinch is removed.** |
 | Pinch hold / tuning | Removed. A pinch always switches effect on release, no matter how long it is held. |
-| Two-hand spread | With both hands open, spreading them zooms the effect pattern in and bringing them together zooms out. No pinch or hold required. |
-| Clap | Resets everything: effect 0, `scale = 1`, `phase = 0`. |
+| Two-hand spread / zoom | Removed. No zoom gesture. |
+| Clap / reset | Removed. No clap gesture. |
 | Fist freeze | Removed. A curled fist is ignored by the gesture detector; nothing freezes. |
 | Mirroring | Always on (selfie view), no toggle. |
 | Mobile | Not supported. |
@@ -45,7 +45,7 @@ Every effect is a registry entry:
 | `ctx` | Overlay 2D context (already clipped to the quad) |
 | `w`, `h` | Canvas dimensions |
 | `t` | Animation time in seconds |
-| `scale` | Pattern zoom from the two-hand spread gesture (default `1`, clamped `0.25`–`4`) |
+| `scale` | Effect pattern zoom (default `1`); kept as an effect parameter, no gesture changes it now |
 | `phase` | Effect phase (default `0`); no gesture changes it now |
 | `video` | The `<video>` element |
 | `mirrored` | Always `true`; renderer flips when drawing |
@@ -79,9 +79,9 @@ Shared finishing sheen stays at the end of every effect (existing behavior).
 ## Gesture system
 
 All tuning lives in `GESTURE_DEFAULTS` in `gestures.js`. Per-hand state uses pinch
-hysteresis; spread and clap use cooldowns and an approach-speed check. Pinch ratio =
-thumb-index distance ÷ palm size, using metric world landmarks when available. Hand
-coordinates come from the mirrored canvas, so "left" and "right" mean what the user sees.
+hysteresis. Pinch ratio = thumb-index distance ÷ palm size, using metric world landmarks
+when available. Hand coordinates come from the mirrored canvas, so "left" and "right"
+mean what the user sees. The directional pinch is the only gesture.
 
 ```js
 // per hand
@@ -93,24 +93,18 @@ coordinates come from the mirrored canvas, so "left" and "right" mean what the u
 | Gesture | Detection | Action |
 | --- | --- | --- |
 | Directional pinch | Pinch onset (ratio < `pinchOn`, release at > `pinchOff`); side taken from palm x at onset | `cycleEffect(-1)` on the left half, `cycleEffect(1)` on the right half. One cycle per frame even if both hands pinch |
-| Curled fist | ≥ 3 of 4 fingers curled (×1.1), clears at ≤ 1 | Ignored by all gestures - no freeze, no cycle |
-| Two-hand spread | Both hands open (not pinched, not fists); baseline palm distance captured when the pair appears | Incremental `scale *= smoothedDistance / previousDistance`, clamped `0.25`–`4`. Re-baselines when a hand is lost or after a clap |
-| Clap | Open hands go from > 30% of width apart to < 22%, approaching faster than `0.5 px/ms`, within 400 ms | Reset: effect 0, `scale = 1`, `phase = 0`; 1.2 s cooldown. Slow spread zoom-outs do not trigger it |
+| Curled fist | ≥ 3 of 4 fingers curled (×1.1), clears at ≤ 1 | Ignored by the gesture detector - no cycle |
 
 ### Constants (`GESTURE_DEFAULTS`)
 
 ```js
 pinchOn: 0.4, pinchOff: 0.55,
-spreadEase: 0.35, spreadMinStep: 0.005, spreadMin: 0.25, spreadMax: 4,
-clapNear: 0.22, clapFar: 0.3, clapWindowMs: 400,
-clapCooldownMs: 1200, clapSpeed: 0.5, clapSampleMs: 350,
 fistCurlRatio: 1.1,
 ```
 
 - `fistCurlRatio` is kept only to ignore curled hands; it is not a gesture.
-- `phase` is no longer driven by any gesture (pinch-hold tuning was removed).
+- `scale` and `phase` are no longer driven by any gesture; they stay at their defaults.
 - Gesture state is tracked per handedness label (`Left` / `Right`).
-- `createGestures()` exposes `reset()` so the app can clear gesture state on demand.
 
 ## UX & features
 
@@ -165,13 +159,12 @@ No mirror toggle. No mobile camera switching or touch fallback.
 ### 5. Gestures
 - [x] Directional pinch switches effect (left = previous, right = next; double-pinch removed)
 - [x] Pinch-hold tuning and fist freeze removed
-- [x] Two-hand open spread tunes `scale`
-- [x] Clap resets
+- [x] Spread/zoom and clap/reset gestures removed (pinch only)
 - [x] Gesture simulation harness in node (`test/gestures.test.mjs`)
 
 ### 6. UX
-- [ ] Carousel HUD with click selection
-- [ ] Crossfade transitions
+- [x] Carousel HUD with click selection
+- [x] Crossfade transitions
 - [ ] Screenshot
 - [ ] Recording
 - [ ] Number/arrow keys
@@ -198,6 +191,6 @@ No mirror toggle. No mobile camera switching or touch fallback.
 ## Risks / notes
 
 - ImageData effects (Halftone, ASCII, Anime, Infrared) run on low-res buffers and are upscaled - keeps cost low.
-- Gesture false positives are mitigated with pinch hysteresis, spread smoothing/deadzone, and a clap cooldown; clap requires hands to have been clearly apart first and approaching quickly, so a slow spread zoom-out does not reset.
+- Gesture false positives are mitigated with pinch hysteresis and a curled-fist check that ignores closed hands.
 - Crossfade doubles effect drawing for 300 ms only.
 - Persistent trail buffer must be cleared on effect change to avoid ghosting.

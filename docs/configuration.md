@@ -14,11 +14,7 @@ Tracking tunables live at the top of `main.js` ([main.js:16-24](../main.js#L16))
 | `SMOOTHING_PER_MS` | `0.04` | `main.js:20` | EMA smoothing rate per millisecond (higher = snappier, lower = smoother) |
 | `LOST_GRACE_MS` | `400` | `main.js:21` | How long the quad survives after losing the hands |
 | `pinchOn` / `pinchOff` | `0.4` / `0.55` | `gestures.js:2-3` | Pinch hysteresis thresholds (thumb-index distance relative to palm) |
-| `spreadEase`, `spreadMinStep` | `0.35`, `0.005` | `gestures.js:4-5` | Spread smoothing and per-frame deadzone |
-| `spreadMin` / `spreadMax` | `0.25` / `4` | `gestures.js:6-7` | Zoom limits |
-| `clapNear` / `clapFar` | `0.22` / `0.3` | `gestures.js:8-9` | Clap distance thresholds as a fraction of canvas width |
-| `clapWindowMs`, `clapCooldownMs` | `400`, `1200` | `gestures.js:10-11` | Clap timing and cooldown |
-| `clapSpeed`, `clapSampleMs` | `0.5`, `350` | `gestures.js:12-13` | Minimum approach speed (px/ms) and max sample age for a clap |
+| `fistCurlRatio` | `1.1` | `gestures.js:4` | Finger-curl ratio at which a hand is treated as a fist and ignored |
 
 ## Other fixed settings
 
@@ -40,8 +36,8 @@ Tracking tunables live at the top of `main.js` ([main.js:16-24](../main.js#L16))
 - **Region disappears too eagerly** → raise `LOST_GRACE_MS`.
 - **Want a different default effect** → change `effect = 0` at [main.js:36](../main.js#L36) and the HUD label in [index.html:15](../index.html#L15).
 - **Pinch misses** → raise `pinchOn` or lower `pinchOff`.
-- **Zoom feels laggy** → raise `spreadEase`; **zooms from jitter** → raise `spreadMinStep`.
-- **Clap triggers too easily** → raise `clapSpeed` or lower `clapNear`; **clap misses** → lower `clapSpeed`.
+- **Pinch feels too sensitive** → lower `pinchOn`; **pinch releases too early** → raise `pinchOff`.
+- **A fist triggers a pinch** → lower `fistCurlRatio` so fewer curled fingers count as a fist.
 
 ## URLs and modes
 

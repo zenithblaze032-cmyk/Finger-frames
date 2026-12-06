@@ -21,6 +21,7 @@ const INDEX_TIP = 8;
 const TIP_INDICES = [THUMB_TIP, INDEX_TIP];
 const SMOOTHING_PER_MS = 0.04;
 const LOST_GRACE_MS = 400;
+const TRANSITION_MS = 300;
 
 const params = { scale: 1, phase: 0, speed: 1 };
 
@@ -39,6 +40,9 @@ let animTime = 0;
 let lastTick = 0;
 const slots = [null, null, null, null];
 let lastQuad = null;
+let transition = null;
+const fxA = document.createElement("canvas");
+const fxB = document.createElement("canvas");
 
 function setHint(text) {
   hint.textContent = text;
@@ -102,7 +106,7 @@ function layout() {
 }
 
 const HINT_TEXT =
-  "Show both hands · pinch on the left for previous, right for next · spread both hands to zoom · clap to reset";
+  "Show both hands · pinch on the left for previous, right for next";
 
 function loop(now) {
   const dt = lastTick ? Math.min(now - lastTick, 100) : 16.7;
@@ -144,12 +148,7 @@ function updatePoints(result, now) {
     }
   }
 
-  applyGestureEvents(
-    gestures.update(gestureHands, now, {
-      width: canvas.width,
-      scale: params.scale,
-    })
-  );
+  applyGestureEvents(gestures.update(gestureHands, now, { width: canvas.width }));
 
   if (raw.length === 4) {
     lostSince = 0;
@@ -195,18 +194,7 @@ function toCanvasPoints(hand) {
 function applyGestureEvents(events) {
   for (const e of events) {
     if (e.type === "cycle") cycleEffect(e.dir ?? 1);
-    else if (e.type === "spread") params.scale = e.scale;
-    else if (e.type === "reset") resetAll();
   }
-}
-
-function resetAll() {
-  effect = 0;
-  params.scale = 1;
-  params.phase = 0;
-  gestures.reset();
-  resetBuffers();
-  updateHud();
 }
 
 function matchSlots(points) {
@@ -270,7 +258,8 @@ function draw(t) {
   ctx.save();
   ctx.globalAlpha = quadAlpha;
   ctx.clip(path);
-  drawEffect(t);
+  if (transition) drawTransition(t);
+  else drawEffect(t);
   ctx.restore();
 
   ctx.save();
@@ -308,19 +297,76 @@ function drawEffect(t) {
   drawSheen(ctx, w, h, t);
 }
 
+function drawTransition(t) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const raw = Math.min(1, (performance.now() - transition.start) / TRANSITION_MS);
+  const p = raw * raw * (3 - 2 * raw);
+
+  for (const [c, idx] of [
+    [fxA, transition.from],
+    [fxB, effect],
+  ]) {
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+    }
+    renderEffect(idx, c.getContext("2d"), w, h, t);
+  }
+
+  ctx.globalAlpha = quadAlpha * (1 - p);
+  ctx.drawImage(fxA, 0, 0);
+  ctx.globalAlpha = quadAlpha * p;
+  ctx.drawImage(fxB, 0, 0);
+  ctx.globalAlpha = quadAlpha;
+  drawSheen(ctx, w, h, t);
+
+  if (raw >= 1) transition = null;
+}
+
+function renderEffect(idx, target, w, h, t) {
+  target.save();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.globalAlpha = 1;
+  target.globalCompositeOperation = "source-over";
+  target.filter = "none";
+  target.clearRect(0, 0, w, h);
+  EFFECTS[idx].draw({
+    ctx: target,
+    w,
+    h,
+    t,
+    scale: params.scale,
+    phase: params.phase,
+    video,
+    mirrored,
+    getBuffer,
+  });
+  target.restore();
+}
+
 function cycleEffect(dir = 1) {
-  effect = (effect + dir + EFFECTS.length) % EFFECTS.length;
+  selectEffect((effect + dir + EFFECTS.length) % EFFECTS.length);
+}
+
+function selectEffect(i) {
+  if (i === effect) return;
+  transition = { from: effect, start: performance.now() };
+  effect = i;
   resetBuffers();
   updateHud();
 }
 
 function buildCarousel() {
-  for (const fx of EFFECTS) {
-    const dot = document.createElement("span");
+  EFFECTS.forEach((fx, i) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
     dot.className = "carousel-dot";
     dot.title = fx.name;
+    dot.setAttribute("aria-label", `Select ${fx.name}`);
+    dot.addEventListener("click", () => selectEffect(i));
     carousel.appendChild(dot);
-  }
+  });
 }
 
 function updateHud() {

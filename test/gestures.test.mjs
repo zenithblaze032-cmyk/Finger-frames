@@ -27,7 +27,6 @@ function makeHand({ x = 500, y = 300, ratio = 0.8, fist = false } = {}) {
 
 const hand = (key, opts) => ({ key, points: makeHand(opts) });
 const count = (events, type) => events.filter((e) => e.type === type).length;
-const open = (lx, rx) => [hand("L", { x: lx }), hand("R", { x: rx })];
 
 let passed = 0;
 const failures = [];
@@ -66,79 +65,18 @@ function check(name, cond, detail = "") {
   for (const [t, x] of [
     [1200, 520],
     [1500, 550],
-    [1600, 560],
     [1700, 610],
   ]) {
     events.push(...g.update([hand("L", { x, ratio: 0.3 })], t, { width: WIDTH }));
   }
   events.push(...g.update([hand("L", { x: 610 })], 1800, { width: WIDTH }));
-  check("hold produces no tune events", count(events, "tune") === 0, JSON.stringify(events));
-  check("hold still cycles on release", count(events, "cycle") === 1);
-}
-
-{
-  const g = createGestures();
-  g.update(open(300, 700), 0, { width: WIDTH, scale: 1 });
-  const events = [];
-  for (let i = 1; i <= 20; i++) {
-    const half = 200 + i * 10;
-    events.push(
-      ...g.update(open(500 - half, 500 + half), i * 30, { width: WIDTH, scale: 1 })
-    );
-  }
-  const spreads = events.filter((e) => e.type === "spread");
-  check("open hands spread without pinching", spreads.length > 0);
-  const last = spreads.at(-1)?.scale;
-  check("spread zooms in", last > 1.8 && last <= 2.01, String(last));
-  check("spread does not cycle", count(events, "cycle") === 0);
-}
-
-{
-  const g = createGestures();
-  g.update(open(450, 550), 0, { width: WIDTH, scale: 2 });
-  let last = null;
-  for (let i = 1; i <= 40; i++) {
-    const half = 50 + i * 20;
-    const ev = g.update(open(500 - half, 500 + half), i * 30, { width: WIDTH, scale: 2 });
-    const s = ev.find((e) => e.type === "spread");
-    if (s) last = s.scale;
-  }
-  check("spread clamps to 4", last === 4, String(last));
-}
-
-{
-  const g = createGestures();
-  g.update(open(100, 900), 0, { width: WIDTH, scale: 1 });
-  const events = [];
-  for (let i = 1; i <= 20; i++) {
-    const half = 400 - i * 10;
-    events.push(
-      ...g.update(open(500 - half, 500 + half), i * 100, { width: WIDTH, scale: 1 })
-    );
-  }
-  const last = events.filter((e) => e.type === "spread").at(-1)?.scale;
-  check("spread zooms out", last < 0.6 && last > 0.4, String(last));
-  check("slow zoom-out does not clap", count(events, "reset") === 0, JSON.stringify(events));
-}
-
-{
-  const g = createGestures();
-  g.update(open(200, 800), 0, { width: WIDTH });
-  const ev = g.update(open(450, 550), 200, { width: WIDTH });
-  check("clap resets", count(ev, "reset") === 1, JSON.stringify(ev));
-  g.update(open(200, 800), 400, { width: WIDTH });
-  const ev2 = g.update(open(450, 550), 600, { width: WIDTH });
-  check("clap honors cooldown", count(ev2, "reset") === 0);
-  g.update(open(200, 800), 1500, { width: WIDTH });
-  const ev3 = g.update(open(450, 550), 1600, { width: WIDTH });
-  check("clap fires after cooldown", count(ev3, "reset") === 1);
+  check("long pinch cycles once on release", count(events, "cycle") === 1, JSON.stringify(events));
 }
 
 {
   const g = createGestures();
   const ev1 = g.update([hand("L", { fist: true })], 0, { width: WIDTH });
   const ev2 = g.update([hand("L", {})], 100, { width: WIDTH });
-  check("no freeze events exist", count([...ev1, ...ev2], "freeze") === 0);
   check("fist does not cycle", count([...ev1, ...ev2], "cycle") === 0);
 }
 

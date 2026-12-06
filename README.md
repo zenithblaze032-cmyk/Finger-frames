@@ -19,8 +19,6 @@ Open <http://localhost:4321> (Chrome or Edge), allow camera access, and show bot
 | `G` | Next effect |
 | Pinch on the left side of the view | Previous effect |
 | Pinch on the right side of the view | Next effect |
-| Spread both open hands apart / together | Zoom the effect pattern in / out |
-| Clap both hands | Reset to the first effect and zoom `1` |
 
 Add `?demo` to the URL to preview effects on a fixed region without using your hands.
 
